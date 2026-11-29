@@ -1,0 +1,6 @@
+{
+  "name": "NewsPulse - Bloomberg Terminal Market Intelligence",
+  "description": "Real-time market analytics, algorithmic news volatility ranking, buy/short trade signals, live stock charts, and interactive geopolitical impact map.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
