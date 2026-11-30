@@ -76,6 +76,10 @@ import {
   persistYahooArticles,
   upsertTrendAnalysis,
 } from './src/db/marketRepository.ts';
+import {
+  cleanEnvValue,
+  redactSensitiveTokens,
+} from './src/utils/envSecurity.ts';
 
 dotenv.config();
 
@@ -85,13 +89,18 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
-app.use(express.json());
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+app.use(express.json({ limit: '512kb' }));
 
 function getConfiguredKey(val: string | undefined, placeholder: string): string | null {
-  if (!val) return null;
-  const trimmed = val.trim();
-  if (!trimmed || trimmed === placeholder) return null;
-  return trimmed;
+  const cleaned = cleanEnvValue(val);
+  if (!cleaned || cleaned === placeholder) return null;
+  return cleaned;
 }
 
 // Initialize Gemini SDK if API key is present
@@ -103,12 +112,15 @@ if (apiKey) {
       apiKey,
       httpOptions: {
         headers: {
-          'User-Agent': 'aistudio-build',
+          'User-Agent': 'NewsPulse/5.0',
         },
       },
     });
   } catch (err) {
-    console.warn('Failed to initialize GoogleGenAI client:', err);
+    console.warn(
+      'Failed to initialize GoogleGenAI client:',
+      err instanceof Error ? redactSensitiveTokens(err.message) : 'Unknown error'
+    );
   }
 }
 
@@ -725,7 +737,7 @@ app.get('/api/finnhub/quote', async (req, res) => {
         symbol: safeSymbol,
         finnhubSymbol,
         errorCode: 'FINNHUB_KEY_MISSING',
-        error: 'FINNHUB_API_KEY is not configured in Settings > Secrets. Add your Finnhub key to stream live Finnhub quotes.',
+        error: 'FINNHUB_API_KEY is not configured in server environment variables (.env). Add your Finnhub key to stream live Finnhub quotes.',
       });
     }
 
@@ -737,6 +749,7 @@ app.get('/api/finnhub/quote', async (req, res) => {
 
     if (!upstreamRes.ok) {
       const errText = await upstreamRes.text().catch(() => '');
+      const safeErrSnippet = redactSensitiveTokens(errText).slice(0, 120);
       return res.status(upstreamRes.status >= 400 ? upstreamRes.status : 502).json({
         ok: false,
         configured: true,
@@ -744,7 +757,7 @@ app.get('/api/finnhub/quote', async (req, res) => {
         symbol: safeSymbol,
         finnhubSymbol,
         errorCode: `FINNHUB_HTTP_${upstreamRes.status}`,
-        error: `Finnhub API responded with HTTP ${upstreamRes.status}${errText ? `: ${errText.slice(0, 120)}` : ''}`,
+        error: `Finnhub API responded with HTTP ${upstreamRes.status}${safeErrSnippet ? `: ${safeErrSnippet}` : ''}`,
       });
     }
 
@@ -783,13 +796,15 @@ app.get('/api/finnhub/quote', async (req, res) => {
       quote: quoteJson,
     });
   } catch (error) {
-    console.error('Finnhub quote fetch error:', error);
+    const safeMessage =
+      error instanceof Error ? redactSensitiveTokens(error.message) : 'Failed to fetch live Finnhub quote';
+    console.error('Finnhub quote fetch error:', safeMessage);
     return res.status(502).json({
       ok: false,
       configured: true,
       dataStatus: 'UNAVAILABLE',
       errorCode: 'FINNHUB_FETCH_FAILED',
-      error: error instanceof Error ? error.message : 'Failed to fetch live Finnhub quote',
+      error: safeMessage,
     });
   }
 });
@@ -863,7 +878,7 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
         symbol: safeSymbol,
         promptPreview: prompt,
         errorCode: 'GEMINI_KEY_MISSING',
-        error: 'GEMINI_API_KEY is not configured in Settings > Secrets.',
+        error: 'GEMINI_API_KEY is not configured in server environment variables (.env).',
       });
     }
 
@@ -1670,18 +1685,20 @@ app.delete('/api/news/manual/:articleId', async (req, res) => {
 app.post('/api/analyze-headline', async (req, res) => {
   try {
     const { headline, summary = '' } = req.body ?? {};
-    if (!headline) {
+    if (typeof headline !== 'string' || !headline.trim()) {
       return res.status(400).json({ ok: false, error: 'Headline is required' });
     }
+    const safeHeadline = headline.trim().slice(0, 300);
+    const safeSummary = typeof summary === 'string' ? summary.trim().slice(0, 1500) : '';
 
-    const algoResult = analyzeMarketHeadline(headline, summary);
+    const algoResult = analyzeMarketHeadline(safeHeadline, safeSummary);
 
     if (aiClient) {
       try {
         const prompt = `You are a Bloomberg Terminal senior quantitative market strategist and algorithmic trading engine.
 Analyze this breaking market news:
-Headline: "${headline}"
-Context: "${summary}"
+Headline: "${safeHeadline}"
+Context: "${safeSummary}"
 Respond in valid JSON matching the algorithmic assessment structure.`;
 
         const response = await aiClient.models.generateContent({
@@ -1704,7 +1721,10 @@ Respond in valid JSON matching the algorithmic assessment structure.`;
           });
         }
       } catch (geminiError) {
-        console.warn('Gemini inference error, falling back to algorithmic engine:', geminiError);
+        console.warn(
+          'Gemini inference error, falling back to algorithmic engine:',
+          geminiError instanceof Error ? redactSensitiveTokens(geminiError.message) : 'Unknown error'
+        );
       }
     }
 
@@ -1723,15 +1743,18 @@ Respond in valid JSON matching the algorithmic assessment structure.`;
 app.post('/api/geopolitical-impact', async (req, res) => {
   try {
     const { countryName, countryCode, activeEvents } = req.body ?? {};
-    if (!countryName) {
+    if (typeof countryName !== 'string' || !countryName.trim()) {
       return res.status(400).json({ ok: false, error: 'Country name is required' });
     }
+    const safeCountryName = countryName.trim().slice(0, 100);
+    const safeCountryCode = typeof countryCode === 'string' ? countryCode.trim().slice(0, 16) : 'N/A';
+    const safeEvents = Array.isArray(activeEvents) ? activeEvents.slice(0, 10) : [];
 
     if (aiClient) {
       try {
         const prompt = `You are a Bloomberg Sovereign & Geopolitical Risk Analyst.
-Analyze geopolitical tension and macroeconomic developments for: ${countryName} (${countryCode || 'N/A'}).
-Active events: ${JSON.stringify(activeEvents || [])}
+Analyze geopolitical tension and macroeconomic developments for: ${safeCountryName} (${safeCountryCode || 'N/A'}).
+Active events: ${JSON.stringify(safeEvents).slice(0, 1500)}
 Respond in JSON only with transmissionMechanism, riskRating, riskScore, topBeneficiarySector, topVulnerableSector, actionablePicks.`;
 
         const response = await aiClient.models.generateContent({
@@ -1747,7 +1770,10 @@ Respond in JSON only with transmissionMechanism, riskRating, riskScore, topBenef
           return res.json({ success: true, source: 'GEMINI_GEO_RISK', data: parsed });
         }
       } catch (e) {
-        console.warn('Gemini geo risk fallback:', e);
+        console.warn(
+          'Gemini geo risk fallback:',
+          e instanceof Error ? redactSensitiveTokens(e.message) : 'Unknown error'
+        );
       }
     }
 
@@ -1755,7 +1781,7 @@ Respond in JSON only with transmissionMechanism, riskRating, riskScore, topBenef
       success: true,
       source: 'ALGORITHMIC_GEO_RISK',
       data: {
-        transmissionMechanism: `Geopolitical friction in ${countryName} affects supply chain logistics, commodity pricing, and sovereign risk premiums across US equities.`,
+        transmissionMechanism: `Geopolitical friction in ${safeCountryName} affects supply chain logistics, commodity pricing, and sovereign risk premiums across US equities.`,
         riskRating: 'ELEVATED',
         riskScore: 76,
         topBeneficiarySector: 'Aerospace & Defense / Energy',
@@ -1787,7 +1813,7 @@ app.use(
     console.error('Unhandled /api error:', err);
     res.status(500).json({
       ok: false,
-      error: err instanceof Error ? err.message : 'Internal API error',
+      error: 'Internal API error',
     });
   }
 );

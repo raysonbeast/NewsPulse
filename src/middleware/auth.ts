@@ -16,6 +16,13 @@ export const requireAuth = async (
   res: Response,
   next: NextFunction
 ) => {
+  if (!adminAuth) {
+    return res.status(503).json({
+      ok: false,
+      error: 'Authentication is not configured on this server.',
+    });
+  }
+
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ ok: false, error: 'Unauthorized: Missing token' });

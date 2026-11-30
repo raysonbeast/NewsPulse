@@ -4,10 +4,13 @@
  */
 
 import { and, desc, eq } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, isDatabaseConfigured } from './index.ts';
 import { users, watchlists } from './schema.ts';
 
 export async function getOrCreateUser(uid: string, email: string) {
+  if (!isDatabaseConfigured()) {
+    throw new Error('Database is not configured.');
+  }
   try {
     const result = await db
       .insert(users)

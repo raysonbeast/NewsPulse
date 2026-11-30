@@ -77,7 +77,7 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
   onChangeStreamSpeed,
   marketStatus
 }) => {
-  const { user, signInWithGoogle, logout } = useAuth();
+  const { user, authConfigured, signInWithGoogle, logout } = useAuth();
   const [commandInput, setCommandInput] = useState('');
   const [time, setTime] = useState<string>('');
   const [timezone, setTimezone] = useState<'EST' | 'GMT' | 'JST'>('EST');
@@ -468,7 +468,7 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
               <LogOut className="w-3 h-3" />
               <span className="hidden xl:inline max-w-[90px] truncate">{user.email?.split('@')[0] || 'USER'}</span>
             </button>
-          ) : (
+          ) : authConfigured ? (
             <button
               type="button"
               onClick={() => void signInWithGoogle()}
@@ -479,7 +479,7 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
               <LogIn className="w-3 h-3" />
               <span className="hidden xl:inline">SIGN IN</span>
             </button>
-          )}
+          ) : null}
         </div>
       </div>
     </header>

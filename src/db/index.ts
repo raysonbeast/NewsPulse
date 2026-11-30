@@ -19,13 +19,22 @@ export const isDatabaseConfigured = () =>
       process.env.SQL_DB_NAME
   );
 
+const parsedSqlPort = Number(process.env.SQL_PORT || 5432);
+const sqlPort = Number.isFinite(parsedSqlPort) && parsedSqlPort > 0 ? parsedSqlPort : 5432;
+const sqlSsl =
+  process.env.SQL_SSL === 'true'
+    ? { rejectUnauthorized: process.env.SQL_SSL_REJECT_UNAUTHORIZED !== 'false' }
+    : undefined;
+
 export const createPool = () => {
   if (!global._postgresPool) {
     global._postgresPool = new Pool({
       host: process.env.SQL_HOST,
+      port: sqlPort,
       user: process.env.SQL_USER,
       password: process.env.SQL_PASSWORD,
       database: process.env.SQL_DB_NAME,
+      ssl: sqlSsl,
       max: 10,
       connectionTimeoutMillis: 15000,
     });

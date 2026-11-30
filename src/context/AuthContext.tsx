@@ -5,7 +5,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import { auth, googleAuthProvider } from '../lib/firebase';
+import { auth, googleAuthProvider, isFirebaseClientConfigured } from '../lib/firebase';
 import { safeFetchJson } from '../utils/safeFetch';
 
 interface AuthContextValue {
@@ -13,6 +13,7 @@ interface AuthContextValue {
   idToken: string | null;
   loading: boolean;
   authError: string | null;
+  authConfigured: boolean;
   watchlist: string[];
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
@@ -24,7 +25,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [idToken, setIdToken] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(isFirebaseClientConfigured);
   const [authError, setAuthError] = useState<string | null>(null);
   const [watchlist, setWatchlist] = useState<string[]>([]);
 
@@ -46,6 +47,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    if (!auth) {
+      setLoading(false);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       if (nextUser) {
@@ -60,6 +65,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [syncUserSession]);
 
   const signInWithGoogle = useCallback(async () => {
+    if (!auth || !googleAuthProvider) {
+      setAuthError('Firebase Sign-In is not configured in environment variables.');
+      return;
+    }
     setAuthError(null);
     try {
       const cred = await signInWithPopup(auth, googleAuthProvider);
@@ -70,6 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [syncUserSession]);
 
   const logout = useCallback(async () => {
+    if (!auth) return;
     setAuthError(null);
     try {
       await signOut(auth);
@@ -112,6 +122,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         idToken,
         loading,
         authError,
+        authConfigured: isFirebaseClientConfigured,
         watchlist,
         signInWithGoogle,
         logout,

@@ -175,7 +175,7 @@ export const FinnhubQuotePanel: React.FC<FinnhubQuotePanelProps> = ({
             </div>
             <p className="text-[10px] text-gray-400 leading-relaxed">
               {statusMessage ||
-                'Add FINNHUB_API_KEY in Settings > Secrets to stream live quotes every 30 seconds directly into Gemini 4 Hydrogen.'}
+                'Set FINNHUB_API_KEY in your server environment (.env) to stream live quotes every 30 seconds directly into Gemini 4 Hydrogen.'}
             </p>
           </div>
         </div>
@@ -241,7 +241,7 @@ export const FinnhubQuotePanel: React.FC<FinnhubQuotePanelProps> = ({
           className="text-[10px] text-[#facc15] bg-[#facc15]/10 border border-[#facc15]/40 rounded-[2px] px-2.5 py-1.5 truncate"
         >
           {geminiConfigured === false
-            ? 'GEMINI_API_KEY not configured in Settings > Secrets — raw Finnhub quote updated without AI analysis.'
+            ? 'GEMINI_API_KEY not configured in server environment (.env) — raw Finnhub quote updated without AI analysis.'
             : /quota|rate-limit|exceeded/i.test(statusMessage)
             ? 'Gemini API rate/quota limit reached — live Finnhub quote active; click FETCH QUOTE to retry.'
             : statusMessage}
