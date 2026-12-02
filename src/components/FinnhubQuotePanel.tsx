@@ -231,6 +231,16 @@ export const FinnhubQuotePanel: React.FC<FinnhubQuotePanelProps> = ({
               Resistance: <strong className="text-gray-100">${analysis.resistanceLevel.toFixed(2)}</strong>
             </span>
           </div>
+
+          {quotaExceeded && statusMessage && (
+            <div
+              data-testid="finnhub-quota-notice"
+              title={statusMessage}
+              className="text-[10px] font-mono text-[#facc15] bg-[#facc15]/10 border border-[#facc15]/30 rounded-[2px] px-2 py-1 truncate"
+            >
+              {statusMessage}
+            </div>
+          )}
         </div>
       )}
 

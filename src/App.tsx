@@ -97,6 +97,8 @@ interface TrendAnalyzeApiResponse {
   articleId: string;
   symbol: string;
   trendAnalysis?: ArticleTrendAnalysis;
+  quotaExceeded?: boolean;
+  notice?: string;
   error?: string;
 }
 
@@ -159,6 +161,7 @@ export default function App() {
   const [finnhubStatusMessage, setFinnhubStatusMessage] = useState<string | null>(null);
   const [finnhubConfigured, setFinnhubConfigured] = useState<boolean | null>(null);
   const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(null);
+  const [geminiFallbackNotice, setGeminiFallbackNotice] = useState<string | null>(null);
 
   // Audio & Notification state
   const [audioEnabled, setAudioEnabled] = useState<boolean>(true);
@@ -403,6 +406,11 @@ export default function App() {
 
             if (res.ok && res.data?.ok && res.data.trendAnalysis) {
               const trendAnalysis = res.data.trendAnalysis;
+              if (res.data.quotaExceeded && res.data.notice) {
+                setGeminiFallbackNotice(res.data.notice);
+              } else if (trendAnalysis.analysisSource === 'GEMINI') {
+                setGeminiFallbackNotice(null);
+              }
               setNewsList((prev) =>
                 prev.map((n) => (n.id === article.id ? { ...n, trendAnalysis } : n))
               );
@@ -526,6 +534,13 @@ export default function App() {
 
         if (analyzePayload?.promptPreview) {
           setFinnhubPromptPreview(analyzePayload.promptPreview);
+        }
+
+        if (analyzePayload?.quotaExceeded && analyzePayload.error) {
+          setGeminiFallbackNotice(analyzePayload.error);
+          setFinnhubStatusMessage(analyzePayload.error);
+        } else if (analyzePayload?.analysisSource === 'GEMINI') {
+          setGeminiFallbackNotice(null);
         }
 
         if (!analyzeRes.ok || !analyzePayload?.ok || !analyzePayload.analysis) {
@@ -971,6 +986,7 @@ export default function App() {
                 onRefreshWireOnly={() => void fetchYahooRssNews(true)}
                 isRefreshing={isRefreshing}
                 yahooStatus={yahooStatus}
+                geminiNotice={geminiFallbackNotice}
                 quotesBySymbol={quotesBySymbol}
                 analyzingArticleIds={analyzingArticleIds}
                 onInjectNews={handleInjectManualNews}

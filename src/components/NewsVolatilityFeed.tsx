@@ -52,6 +52,7 @@ interface NewsVolatilityFeedProps {
   onRefreshWireOnly?: () => void;
   isRefreshing?: boolean;
   yahooStatus?: YahooFeedStatus;
+  geminiNotice?: string | null;
   quotesBySymbol?: Record<string, StockTicker>;
   analyzingArticleIds?: Set<string>;
   onInjectNews?: (payload: ManualNewsInjectRequest) => Promise<ManualInjectSubmitResult>;
@@ -69,6 +70,7 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
   onRefreshWireOnly,
   isRefreshing = false,
   yahooStatus,
+  geminiNotice = null,
   quotesBySymbol = {},
   analyzingArticleIds,
   onInjectNews,
@@ -417,6 +419,18 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
               SYNCED: {yahooStatus.lastSync}
             </span>
           )}
+        </div>
+      )}
+
+      {/* Gemini Fallback / Quota Notice Bar */}
+      {geminiNotice && (
+        <div
+          data-testid="gemini-fallback-notice"
+          title={geminiNotice}
+          className="px-3 py-1 border-b border-[#262c36] bg-[#facc15]/10 text-[#facc15] flex items-center gap-1.5 text-[10px] font-mono"
+        >
+          <AlertCircle className="w-3 h-3 shrink-0" />
+          <span className="truncate">{geminiNotice}</span>
         </div>
       )}
 

@@ -80,6 +80,10 @@ import {
   cleanEnvValue,
   redactSensitiveTokens,
 } from './src/utils/envSecurity.ts';
+import {
+  createGeminiCooldownTracker,
+  parseGeminiError,
+} from './src/utils/geminiError.ts';
 
 dotenv.config();
 
@@ -149,6 +153,7 @@ const finnhubSignalMemoryCache = new Map<
   }
 >();
 let yahooRateLimitedUntilMs = 0;
+const geminiCooldown = createGeminiCooldownTracker();
 
 const VALID_TIMEFRAMES = new Set<Timeframe>(['1D', '5D', '1M', '6M', '1Y', '5Y']);
 
@@ -423,10 +428,13 @@ async function fetchYahooChartSeries(
 // Health check endpoint
 app.get('/api/health', (_req, res) => {
   const finnhubKey = getConfiguredKey(process.env.FINNHUB_API_KEY, 'MY_FINNHUB_API_KEY');
+  const cooldownState = geminiCooldown.shouldSkipGemini();
   res.json({
     status: 'ONLINE',
     service: 'NewsPulse Market Intelligence Engine',
     geminiConfigured: !!aiClient,
+    geminiCooldownActive: cooldownState.skip,
+    geminiNotice: cooldownState.notice,
     finnhubConfigured: !!finnhubKey,
     timestamp: new Date().toISOString(),
   });
@@ -840,10 +848,12 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
     // Check in-memory & PostgreSQL cache first so unchanged quotes don't burn Gemini quota
     const memSignal = finnhubSignalMemoryCache.get(quoteCacheKey);
     if (memSignal) {
+      const memFallback = memSignal.analysisSource === 'TIME_SERIES_FALLBACK';
       return res.json({
         ok: true,
         cached: true,
         configured: !!aiClient,
+        quotaExceeded: memFallback,
         analysisSource: memSignal.analysisSource,
         model: memSignal.model,
         symbol: safeSymbol,
@@ -851,16 +861,19 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
         promptPreview: prompt,
         analysis: memSignal.analysis,
         analyzedAt: memSignal.analyzedAt,
+        error: memFallback ? geminiCooldown.getNotice() ?? undefined : undefined,
       });
     }
 
     const dbSignal = await getCachedFinnhubQuoteSignal(safeSymbol, quote.t).catch(() => null);
     if (dbSignal) {
       finnhubSignalMemoryCache.set(quoteCacheKey, dbSignal);
+      const dbFallback = dbSignal.analysisSource === 'TIME_SERIES_FALLBACK';
       return res.json({
         ok: true,
         cached: true,
         configured: !!aiClient,
+        quotaExceeded: dbFallback,
         analysisSource: dbSignal.analysisSource,
         model: dbSignal.model,
         symbol: safeSymbol,
@@ -868,6 +881,7 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
         promptPreview: prompt,
         analysis: dbSignal.analysis,
         analyzedAt: dbSignal.analyzedAt,
+        error: dbFallback ? geminiCooldown.getNotice() ?? undefined : undefined,
       });
     }
 
@@ -880,6 +894,46 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
         errorCode: 'GEMINI_KEY_MISSING',
         error: 'GEMINI_API_KEY is not configured in server environment variables (.env).',
       });
+    }
+
+    const buildFinnhubFallbackResponse = (notice: string, quotaExceeded = true) => {
+      const fallbackAnalysis = computeDeterministicFinnhubAnalysis(safeSymbol, quote);
+      const analyzedAt = new Date().toISOString();
+      finnhubSignalMemoryCache.set(quoteCacheKey, {
+        analysis: fallbackAnalysis,
+        model: 'deterministic-intraday-v1',
+        analysisSource: 'TIME_SERIES_FALLBACK',
+        analyzedAt,
+      });
+      void persistFinnhubGeminiSignal({
+        symbol: safeSymbol,
+        quoteTimestamp: quote.t,
+        model: 'deterministic-intraday-v1',
+        analysisSource: 'TIME_SERIES_FALLBACK',
+        analysis: fallbackAnalysis,
+      }).catch(() => {});
+
+      return res.status(200).json({
+        ok: true,
+        configured: true,
+        quotaExceeded,
+        analysisSource: 'TIME_SERIES_FALLBACK',
+        model: 'deterministic-intraday-v1',
+        symbol: safeSymbol,
+        quoteUsed: quote,
+        promptPreview: prompt,
+        analysis: fallbackAnalysis,
+        analyzedAt,
+        error: notice,
+      });
+    };
+
+    const cooldown = geminiCooldown.shouldSkipGemini();
+    if (cooldown.skip) {
+      return buildFinnhubFallbackResponse(
+        cooldown.notice || 'Gemini API credits/quota exhausted — deterministic time-series quantitative analysis active.',
+        cooldown.quotaExceeded || true
+      );
     }
 
     let response: Awaited<ReturnType<typeof aiClient.models.generateContent>> | null = null;
@@ -948,58 +1002,23 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
         break;
       } catch (err) {
         lastErr = err;
-        const msg = err instanceof Error ? err.message : String(err);
-        const isTransient = msg.includes('503') || msg.includes('429') || msg.includes('UNAVAILABLE');
-        if (!isTransient) break;
+        const parsed = parseGeminiError(err);
+        if (parsed.isCreditDepleted || !parsed.isTransient) {
+          break;
+        }
       }
     }
 
     if (!response) {
-      let friendlyMsg = lastErr instanceof Error ? lastErr.message : 'Failed to analyze Finnhub quote with Gemini';
-      try {
-        const parsedErr = JSON.parse(friendlyMsg);
-        if (parsedErr?.error?.message) {
-          friendlyMsg = parsedErr.error.message;
+      const recorded = geminiCooldown.recordGeminiFailure(lastErr);
+      if (recorded.parsed.isFallbackEligible) {
+        if (recorded.shouldLogOnce) {
+          console.info(`[NewsPulse] Gemini fallback enabled: ${recorded.parsed.friendlyMessage}`);
         }
-      } catch {
-        // Keep raw error string
-      }
-      const isQuotaOrTransient =
-        friendlyMsg.includes('quota') ||
-        friendlyMsg.includes('RESOURCE_EXHAUSTED') ||
-        friendlyMsg.includes('429') ||
-        friendlyMsg.includes('503');
-
-      if (isQuotaOrTransient) {
-        const fallbackAnalysis = computeDeterministicFinnhubAnalysis(safeSymbol, quote);
-        const analyzedAt = new Date().toISOString();
-        finnhubSignalMemoryCache.set(quoteCacheKey, {
-          analysis: fallbackAnalysis,
-          model: 'deterministic-intraday-v1',
-          analysisSource: 'TIME_SERIES_FALLBACK',
-          analyzedAt,
-        });
-        void persistFinnhubGeminiSignal({
-          symbol: safeSymbol,
-          quoteTimestamp: quote.t,
-          model: 'deterministic-intraday-v1',
-          analysisSource: 'TIME_SERIES_FALLBACK',
-          analysis: fallbackAnalysis,
-        }).catch(() => {});
-
-        return res.status(200).json({
-          ok: true,
-          configured: true,
-          quotaExceeded: true,
-          analysisSource: 'TIME_SERIES_FALLBACK',
-          model: 'deterministic-intraday-v1',
-          symbol: safeSymbol,
-          quoteUsed: quote,
-          promptPreview: prompt,
-          analysis: fallbackAnalysis,
-          analyzedAt,
-          error: friendlyMsg,
-        });
+        return buildFinnhubFallbackResponse(
+          recorded.parsed.friendlyMessage,
+          recorded.parsed.isQuotaOrRateLimited || true
+        );
       }
 
       return res.status(503).json({
@@ -1008,10 +1027,11 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
         quotaExceeded: false,
         quoteUsed: quote,
         promptPreview: prompt,
-        error: friendlyMsg,
+        error: recorded.parsed.friendlyMessage,
       });
     }
 
+    geminiCooldown.recordGeminiSuccess();
     const rawText = (response.text ?? '').trim();
     if (!rawText) {
       return res.status(502).json({
@@ -1041,6 +1061,7 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
     return res.json({
       ok: true,
       configured: true,
+      quotaExceeded: false,
       analysisSource: 'GEMINI',
       model: 'gemini-4-hydrogen',
       symbol: safeSymbol,
@@ -1193,6 +1214,8 @@ async function computeAndCacheArticleTrend(params: {
   symbol: string;
   trendAnalysis: ArticleTrendAnalysis;
   features: TimeSeriesFeatures | null;
+  quotaExceeded?: boolean;
+  notice?: string;
 }> {
   let safeSymbol = 'SPY';
   try {
@@ -1207,24 +1230,32 @@ async function computeAndCacheArticleTrend(params: {
   if (!params.forceRefresh) {
     const memCached = trendMemoryCache.get(safeArticleId);
     if (memCached) {
+      const cooldown = geminiCooldown.shouldSkipGemini();
+      const isFallback = memCached.analysisSource === 'TIME_SERIES_FALLBACK';
       return {
         cached: true,
         articleId: safeArticleId,
         symbol: safeSymbol,
         trendAnalysis: memCached,
         features: memCached.features ?? null,
+        quotaExceeded: isFallback && cooldown.skip,
+        notice: isFallback ? cooldown.notice ?? undefined : undefined,
       };
     }
 
     const dbCached = await getCachedTrendAnalysis(cacheKey).catch(() => null);
     if (dbCached) {
       trendMemoryCache.set(safeArticleId, dbCached.trendAnalysis);
+      const cooldown = geminiCooldown.shouldSkipGemini();
+      const isFallback = dbCached.trendAnalysis.analysisSource === 'TIME_SERIES_FALLBACK';
       return {
         cached: true,
         articleId: safeArticleId,
         symbol: safeSymbol,
         trendAnalysis: dbCached.trendAnalysis,
         features: dbCached.features,
+        quotaExceeded: isFallback && cooldown.skip,
+        notice: isFallback ? cooldown.notice ?? undefined : undefined,
       };
     }
   }
@@ -1239,8 +1270,14 @@ async function computeAndCacheArticleTrend(params: {
   }
 
   let trendAnalysis: ArticleTrendAnalysis | null = null;
+  let quotaExceeded = false;
+  let notice: string | undefined;
 
-  if (aiClient) {
+  const cooldown = geminiCooldown.shouldSkipGemini();
+  if (aiClient && cooldown.skip) {
+    quotaExceeded = cooldown.quotaExceeded || true;
+    notice = cooldown.notice ?? undefined;
+  } else if (aiClient) {
     try {
       const prompt = `You are a Bloomberg quantitative equity & macro strategist inside NewsPulse.
 Analyze the following market news article together with the computed real market time-series features for ticker ${safeSymbol}.
@@ -1315,6 +1352,7 @@ Determine:
       const rawJson = (aiResponse.text ?? '').trim();
       if (rawJson) {
         const parsed = JSON.parse(rawJson);
+        geminiCooldown.recordGeminiSuccess();
         trendAnalysis = {
           headlineSentiment:
             parsed.headlineSentiment === 'BULLISH' || parsed.headlineSentiment === 'BEARISH'
@@ -1339,10 +1377,14 @@ Determine:
         };
       }
     } catch (err) {
-      console.warn(
-        'Gemini article trend analysis fallback:',
-        err instanceof Error ? err.message : err
-      );
+      const recorded = geminiCooldown.recordGeminiFailure(err);
+      quotaExceeded = recorded.parsed.isQuotaOrRateLimited || recorded.parsed.isFallbackEligible;
+      notice = recorded.parsed.friendlyMessage;
+      if (recorded.shouldLogOnce) {
+        console.info(`[NewsPulse] Gemini fallback enabled: ${recorded.parsed.friendlyMessage}`);
+      } else if (!recorded.enteredCooldown) {
+        console.info(`[NewsPulse] Gemini article trend fallback: ${recorded.parsed.friendlyMessage}`);
+      }
     }
   }
 
@@ -1373,6 +1415,8 @@ Determine:
     symbol: safeSymbol,
     trendAnalysis,
     features,
+    quotaExceeded,
+    notice,
   };
 }
 
@@ -1693,7 +1737,14 @@ app.post('/api/analyze-headline', async (req, res) => {
 
     const algoResult = analyzeMarketHeadline(safeHeadline, safeSummary);
 
-    if (aiClient) {
+    let headlineQuotaExceeded = false;
+    let headlineNotice: string | undefined;
+    const headlineCooldown = geminiCooldown.shouldSkipGemini();
+
+    if (aiClient && headlineCooldown.skip) {
+      headlineQuotaExceeded = headlineCooldown.quotaExceeded || true;
+      headlineNotice = headlineCooldown.notice ?? undefined;
+    } else if (aiClient) {
       try {
         const prompt = `You are a Bloomberg Terminal senior quantitative market strategist and algorithmic trading engine.
 Analyze this breaking market news:
@@ -1711,6 +1762,7 @@ Respond in valid JSON matching the algorithmic assessment structure.`;
 
         if (response.text) {
           const parsed = JSON.parse(response.text);
+          geminiCooldown.recordGeminiSuccess();
           return res.json({
             success: true,
             source: 'GEMINI_QUANT_MODEL',
@@ -1721,16 +1773,22 @@ Respond in valid JSON matching the algorithmic assessment structure.`;
           });
         }
       } catch (geminiError) {
-        console.warn(
-          'Gemini inference error, falling back to algorithmic engine:',
-          geminiError instanceof Error ? redactSensitiveTokens(geminiError.message) : 'Unknown error'
-        );
+        const recorded = geminiCooldown.recordGeminiFailure(geminiError);
+        headlineQuotaExceeded = recorded.parsed.isQuotaOrRateLimited || recorded.parsed.isFallbackEligible;
+        headlineNotice = recorded.parsed.friendlyMessage;
+        if (recorded.shouldLogOnce) {
+          console.info(`[NewsPulse] Gemini fallback enabled: ${recorded.parsed.friendlyMessage}`);
+        } else if (!recorded.enteredCooldown) {
+          console.info(`[NewsPulse] Gemini headline fallback: ${recorded.parsed.friendlyMessage}`);
+        }
       }
     }
 
     return res.json({
       success: true,
       source: 'ALGORITHMIC_QUANT_ENGINE',
+      quotaExceeded: headlineQuotaExceeded,
+      notice: headlineNotice,
       data: algoResult,
     });
   } catch (error) {
@@ -1750,7 +1808,14 @@ app.post('/api/geopolitical-impact', async (req, res) => {
     const safeCountryCode = typeof countryCode === 'string' ? countryCode.trim().slice(0, 16) : 'N/A';
     const safeEvents = Array.isArray(activeEvents) ? activeEvents.slice(0, 10) : [];
 
-    if (aiClient) {
+    let geoQuotaExceeded = false;
+    let geoNotice: string | undefined;
+    const geoCooldown = geminiCooldown.shouldSkipGemini();
+
+    if (aiClient && geoCooldown.skip) {
+      geoQuotaExceeded = geoCooldown.quotaExceeded || true;
+      geoNotice = geoCooldown.notice ?? undefined;
+    } else if (aiClient) {
       try {
         const prompt = `You are a Bloomberg Sovereign & Geopolitical Risk Analyst.
 Analyze geopolitical tension and macroeconomic developments for: ${safeCountryName} (${safeCountryCode || 'N/A'}).
@@ -1767,19 +1832,26 @@ Respond in JSON only with transmissionMechanism, riskRating, riskScore, topBenef
 
         if (response.text) {
           const parsed = JSON.parse(response.text);
+          geminiCooldown.recordGeminiSuccess();
           return res.json({ success: true, source: 'GEMINI_GEO_RISK', data: parsed });
         }
       } catch (e) {
-        console.warn(
-          'Gemini geo risk fallback:',
-          e instanceof Error ? redactSensitiveTokens(e.message) : 'Unknown error'
-        );
+        const recorded = geminiCooldown.recordGeminiFailure(e);
+        geoQuotaExceeded = recorded.parsed.isQuotaOrRateLimited || recorded.parsed.isFallbackEligible;
+        geoNotice = recorded.parsed.friendlyMessage;
+        if (recorded.shouldLogOnce) {
+          console.info(`[NewsPulse] Gemini fallback enabled: ${recorded.parsed.friendlyMessage}`);
+        } else if (!recorded.enteredCooldown) {
+          console.info(`[NewsPulse] Gemini geo risk fallback: ${recorded.parsed.friendlyMessage}`);
+        }
       }
     }
 
     return res.json({
       success: true,
       source: 'ALGORITHMIC_GEO_RISK',
+      quotaExceeded: geoQuotaExceeded,
+      notice: geoNotice,
       data: {
         transmissionMechanism: `Geopolitical friction in ${safeCountryName} affects supply chain logistics, commodity pricing, and sovereign risk premiums across US equities.`,
         riskRating: 'ELEVATED',
