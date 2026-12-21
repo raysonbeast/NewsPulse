@@ -294,6 +294,7 @@ export async function getCachedTrendAnalysis(
     return {
       trendAnalysis: {
         ...response,
+        targetSymbol: (row.symbol || response?.targetSymbol || '').toUpperCase() || undefined,
         analysisSource: row.analysisSource as 'GEMINI' | 'TIME_SERIES_FALLBACK',
         model: row.model,
         analyzedAt: row.updatedAt.toISOString(),
@@ -319,10 +320,13 @@ export async function getCachedTrendMapForArticles(
     const map: Record<string, ArticleTrendAnalysis> = {};
     for (const row of rows) {
       if (!row.articleId) continue;
+      const rowSym = (row.symbol || '').toUpperCase();
       const response = row.responseJson as unknown as ArticleTrendAnalysis;
       const features = (row.featuresJson as unknown as TimeSeriesFeatures | null) ?? null;
-      map[row.articleId] = {
+      const key = rowSym ? `${row.articleId}:${rowSym}` : row.articleId;
+      map[key] = {
         ...response,
+        targetSymbol: rowSym || response?.targetSymbol || undefined,
         analysisSource: row.analysisSource as 'GEMINI' | 'TIME_SERIES_FALLBACK',
         model: row.model,
         analyzedAt: row.updatedAt.toISOString(),

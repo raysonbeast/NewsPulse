@@ -525,6 +525,7 @@ export function buildFeedNewsItems(
       affectedTickers: analysis.affectedTickers,
       primaryAction: analysis.primaryAction,
       targetSymbol: analysis.targetSymbol,
+      isMacroFallback: analysis.isMacroFallback,
       region:
         provider === 'FT_RSS' || (entry.feedCategory || '').toLowerCase().includes('world')
           ? 'GLOBAL'

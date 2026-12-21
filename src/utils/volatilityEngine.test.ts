@@ -17,8 +17,10 @@ test('analyzeMarketHeadline detects high-volatility tariff/sanction news and iss
   assert.ok(result.impactScore >= 60, `Expected impact >= 60, got ${result.impactScore}`);
   assert.ok(result.primaryAction === 'SHORT' || result.primaryAction === 'STRONG SHORT', `Expected SHORT, got ${result.primaryAction}`);
   assert.equal(result.primarySector, 'Technology - Semiconductors');
+  assert.equal(result.isMacroFallback, true);
   assert.ok(result.affectedTickers.length > 0);
-  assert.equal(result.affectedTickers[0].symbol, 'NVDA');
+  assert.equal(result.affectedTickers[0].symbol, 'QQQ');
+  assert.equal(result.affectedTickers[0].isMacroBenchmark, true);
   assert.ok(result.targetPriceDelta < 0, 'Target price delta should be negative on short');
 });
 
@@ -35,14 +37,16 @@ test('analyzeMarketHeadline detects positive breakthrough news and issues BUY si
   assert.ok(result.stopLossPct > 0);
 });
 
-test('analyzeMarketHeadline categorizes defense and crude oil sectors correctly', () => {
+test('analyzeMarketHeadline categorizes defense and crude oil sectors correctly using macro benchmarks when no company is named', () => {
   const defenseResult = analyzeMarketHeadline('Escalation in Black Sea triggers emergency missile defense orders');
   assert.equal(defenseResult.primarySector, 'Aerospace & Defense');
-  assert.equal(defenseResult.targetSymbol, 'LMT');
+  assert.equal(defenseResult.isMacroFallback, true);
+  assert.equal(defenseResult.targetSymbol, 'SPY');
 
   const oilResult = analyzeMarketHeadline('OPEC announces surprise crude oil production cut amidst supply crisis');
   assert.equal(oilResult.primarySector, 'Energy - Crude Oil');
-  assert.equal(oilResult.targetSymbol, 'XOM');
+  assert.equal(oilResult.isMacroFallback, true);
+  assert.equal(oilResult.targetSymbol, 'CL.1');
 });
 
 test('analyzeMarketHeadline bounds scores within valid limits', () => {

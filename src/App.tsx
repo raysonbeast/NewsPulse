@@ -519,7 +519,8 @@ export default function App() {
       await Promise.all(
         batch.map(async (article) => {
           try {
-            const symbol = article.affectedTickers[0]?.symbol || article.targetSymbol || 'SPY';
+            const primaryAffected = article.affectedTickers[0];
+            const symbol = (article.targetSymbol || primaryAffected?.symbol || 'SPY').toUpperCase();
             const res = await safeFetchJson<TrendAnalyzeApiResponse>('/api/news/analyze-trend', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -529,18 +530,40 @@ export default function App() {
                 summary: article.summary,
                 pubDate: article.pubDate || article.timestamp,
                 symbol,
+                yahooSymbol:
+                  primaryAffected?.isExternal && primaryAffected?.yahooSymbol
+                    ? primaryAffected.yahooSymbol
+                    : undefined,
               }),
             });
 
             if (res.ok && res.data?.ok && res.data.trendAnalysis) {
-              const trendAnalysis = res.data.trendAnalysis;
+              const trendAnalysis = {
+                ...res.data.trendAnalysis,
+                targetSymbol: (res.data.trendAnalysis.targetSymbol || symbol).toUpperCase(),
+              };
               if (res.data.quotaExceeded && res.data.notice) {
                 setGeminiFallbackNotice(res.data.notice);
               } else if (trendAnalysis.analysisSource === 'GEMINI') {
                 setGeminiFallbackNotice(null);
               }
               setNewsList((prev) =>
-                prev.map((n) => (n.id === article.id ? { ...n, trendAnalysis } : n))
+                prev.map((n) => {
+                  if (n.id !== article.id) return n;
+                  const currentTarget = (
+                    n.targetSymbol ||
+                    n.affectedTickers[0]?.symbol ||
+                    ''
+                  ).toUpperCase();
+                  if (
+                    currentTarget &&
+                    trendAnalysis.targetSymbol &&
+                    currentTarget !== trendAnalysis.targetSymbol
+                  ) {
+                    return n;
+                  }
+                  return { ...n, trendAnalysis };
+                })
               );
             }
           } finally {
@@ -825,6 +848,39 @@ export default function App() {
           return next;
         });
 
+        // Dynamically look up and cache quotes for newly resolved primary/secondary tickers
+        // (including external tickers like SPCX / BARC.L and macro benchmarks like DXY)
+        const quoteTargets = new Set<string>();
+        for (const item of incoming) {
+          const primary = item.affectedTickers[0];
+          const primaryLookup =
+            primary?.isExternal && primary.yahooSymbol
+              ? primary.yahooSymbol.toUpperCase()
+              : (item.targetSymbol || primary?.symbol || '').toUpperCase();
+          if (primaryLookup && primaryLookup !== 'MACRO' && !extraQuotesRef.current[primaryLookup]) {
+            quoteTargets.add(primaryLookup);
+          }
+          if (quoteTargets.size >= 20) break;
+        }
+        if (quoteTargets.size < 20) {
+          for (const item of incoming) {
+            for (const ent of item.affectedTickers.slice(1, 3)) {
+              const sym = (ent.isExternal && ent.yahooSymbol ? ent.yahooSymbol : ent.symbol).toUpperCase();
+              if (sym && sym !== 'MACRO' && !extraQuotesRef.current[sym]) {
+                quoteTargets.add(sym);
+                if (quoteTargets.size >= 20) break;
+              }
+            }
+            if (quoteTargets.size >= 20) break;
+          }
+        }
+        if (quoteTargets.size > 0) {
+          void fetchRealMarketQuotes(Array.from(quoteTargets), {
+            includeFx: false,
+            onlyRequested: true,
+          });
+        }
+
         // Analyze only newly added or unanalyzed stories via POST /api/news/analyze-trend
         void analyzeUnanalyzedArticles(incoming);
 
@@ -871,7 +927,7 @@ export default function App() {
         return { ok: false, newCount: 0, totalIncoming: 0, error: errMsg };
       }
     },
-    [analyzeUnanalyzedArticles, dispatchAlert, volatilityThreshold]
+    [analyzeUnanalyzedArticles, dispatchAlert, volatilityThreshold, fetchRealMarketQuotes]
   );
 
   // Manual News Injection handler (text or URL)

@@ -37,6 +37,7 @@ export interface TimeSeriesFeatures {
 }
 
 export interface ArticleTrendAnalysis {
+  targetSymbol?: string;
   headlineSentiment: HeadlineSentiment;
   catalystType: string;
   marketTrend: MarketTrend;

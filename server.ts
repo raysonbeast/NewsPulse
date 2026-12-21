@@ -159,6 +159,32 @@ interface YahooChartFetchResult {
 
 const candlesMemoryCache = new Map<string, { expiresAt: number; result: YahooChartFetchResult }>();
 const trendMemoryCache = new Map<string, ArticleTrendAnalysis>();
+
+function trendCacheKey(articleId: string, symbol: string): string {
+  return `${articleId}:${symbol.trim().toUpperCase()}`;
+}
+
+function resolveHydratedTrendForItem<
+  T extends {
+    id: string;
+    targetSymbol?: string;
+    affectedTickers?: Array<{ symbol: string }>;
+    trendAnalysis?: ArticleTrendAnalysis;
+  }
+>(item: T, cachedTrends: Record<string, ArticleTrendAnalysis>): ArticleTrendAnalysis | undefined {
+  const targetSym = (item.targetSymbol || item.affectedTickers?.[0]?.symbol || '').trim().toUpperCase();
+  const compositeKey = targetSym ? trendCacheKey(item.id, targetSym) : item.id;
+  const candidate =
+    cachedTrends[compositeKey] ??
+    trendMemoryCache.get(compositeKey) ??
+    item.trendAnalysis;
+  if (!candidate) return undefined;
+  const candidateSym = (candidate.targetSymbol || candidate.features?.symbol || '').trim().toUpperCase();
+  if (targetSym && candidateSym && candidateSym !== targetSym) {
+    return undefined;
+  }
+  return candidate;
+}
 const finnhubSignalMemoryCache = new Map<
   string,
   {
@@ -1249,7 +1275,7 @@ app.get('/api/news/yahoo', async (_req, res) => {
         const hydrateList = (list: typeof cachedArticles) =>
           list.map((item) => ({
             ...item,
-            trendAnalysis: cachedTrends[item.id] ?? trendMemoryCache.get(item.id) ?? item.trendAnalysis,
+            trendAnalysis: resolveHydratedTrendForItem(item, cachedTrends),
           }));
         return res.json({
           ok: true,
@@ -1293,12 +1319,12 @@ app.get('/api/news/yahoo', async (_req, res) => {
       () => ({} as Record<string, ArticleTrendAnalysis>)
     );
     const hydratedItems = items.map((item) => {
-      const cached = cachedTrends[item.id] ?? trendMemoryCache.get(item.id);
-      return cached ? { ...item, trendAnalysis: cached } : item;
+      const cached = resolveHydratedTrendForItem(item, cachedTrends);
+      return cached ? { ...item, trendAnalysis: cached } : { ...item, trendAnalysis: undefined };
     });
     const hydratedManualItems = persistedManual.map((item) => {
-      const cached = cachedTrends[item.id] ?? trendMemoryCache.get(item.id);
-      return cached ? { ...item, trendAnalysis: cached } : item;
+      const cached = resolveHydratedTrendForItem(item, cachedTrends);
+      return cached ? { ...item, trendAnalysis: cached } : { ...item, trendAnalysis: undefined };
     });
 
     return res.json({
@@ -1422,7 +1448,7 @@ app.get('/api/news/feeds', async (_req, res) => {
         const hydrateList = (list: typeof cachedArticles) =>
           list.map((item) => ({
             ...item,
-            trendAnalysis: cachedTrends[item.id] ?? trendMemoryCache.get(item.id) ?? item.trendAnalysis,
+            trendAnalysis: resolveHydratedTrendForItem(item, cachedTrends),
           }));
         const balancedCache = balanceNewsBySector(hydrateList(cachedArticles), {
           topN: 10,
@@ -1504,12 +1530,12 @@ app.get('/api/news/feeds', async (_req, res) => {
       () => ({} as Record<string, ArticleTrendAnalysis>)
     );
     const hydratedItems = balancedItems.map((item) => {
-      const cached = cachedTrends[item.id] ?? trendMemoryCache.get(item.id);
-      return cached ? { ...item, trendAnalysis: cached } : item;
+      const cached = resolveHydratedTrendForItem(item, cachedTrends);
+      return cached ? { ...item, trendAnalysis: cached } : { ...item, trendAnalysis: undefined };
     });
     const hydratedManualItems = persistedManual.map((item) => {
-      const cached = cachedTrends[item.id] ?? trendMemoryCache.get(item.id);
-      return cached ? { ...item, trendAnalysis: cached } : item;
+      const cached = resolveHydratedTrendForItem(item, cachedTrends);
+      return cached ? { ...item, trendAnalysis: cached } : { ...item, trendAnalysis: undefined };
     });
 
     return res.json({
@@ -1538,6 +1564,7 @@ async function computeAndCacheArticleTrend(params: {
   summary: string;
   pubDate: string;
   symbol: string;
+  yahooSymbol?: string;
   forceRefresh?: boolean;
 }): Promise<{
   cached: boolean;
@@ -1555,11 +1582,21 @@ async function computeAndCacheArticleTrend(params: {
     safeSymbol = 'SPY';
   }
 
+  let fetchSymbol = safeSymbol;
+  if (params.yahooSymbol && params.yahooSymbol.trim()) {
+    try {
+      fetchSymbol = validateSymbol(params.yahooSymbol);
+    } catch {
+      fetchSymbol = safeSymbol;
+    }
+  }
+
   const safeArticleId = params.articleId.trim();
+  const memKey = trendCacheKey(safeArticleId, safeSymbol);
   const cacheKey = `article:${safeArticleId}:${safeSymbol}`;
 
   if (!params.forceRefresh) {
-    const memCached = trendMemoryCache.get(safeArticleId);
+    const memCached = trendMemoryCache.get(memKey);
     if (memCached) {
       const cooldown = geminiCooldown.shouldSkipGemini();
       const isFallback = memCached.analysisSource === 'TIME_SERIES_FALLBACK';
@@ -1576,14 +1613,15 @@ async function computeAndCacheArticleTrend(params: {
 
     const dbCached = await getCachedTrendAnalysis(cacheKey).catch(() => null);
     if (dbCached) {
-      trendMemoryCache.set(safeArticleId, dbCached.trendAnalysis);
+      const hydrated = { ...dbCached.trendAnalysis, targetSymbol: safeSymbol };
+      trendMemoryCache.set(memKey, hydrated);
       const cooldown = geminiCooldown.shouldSkipGemini();
-      const isFallback = dbCached.trendAnalysis.analysisSource === 'TIME_SERIES_FALLBACK';
+      const isFallback = hydrated.analysisSource === 'TIME_SERIES_FALLBACK';
       return {
         cached: true,
         articleId: safeArticleId,
         symbol: safeSymbol,
-        trendAnalysis: dbCached.trendAnalysis,
+        trendAnalysis: hydrated,
         features: dbCached.features,
         quotaExceeded: isFallback && cooldown.skip,
         notice: isFallback ? cooldown.notice ?? undefined : undefined,
@@ -1593,11 +1631,15 @@ async function computeAndCacheArticleTrend(params: {
 
   // Compute real time series features for the article's affected symbol (1M daily bars for SMA20 + RVOL)
   let features: TimeSeriesFeatures | null = null;
-  try {
-    const series = await fetchYahooChartSeries(safeSymbol, '1M');
-    features = series.timeSeriesFeatures;
-  } catch {
-    features = null;
+  if (safeSymbol !== 'MACRO') {
+    try {
+      const series = await fetchYahooChartSeries(fetchSymbol, '1M');
+      features = series.timeSeriesFeatures
+        ? { ...series.timeSeriesFeatures, symbol: safeSymbol }
+        : null;
+    } catch {
+      features = null;
+    }
   }
 
   let trendAnalysis: ArticleTrendAnalysis | null = null;
@@ -1701,6 +1743,7 @@ Determine:
           confidence: Math.min(99, Math.max(50, Number(parsed.confidence) || 70)),
           volatilityScore: Math.min(100, Math.max(0, Number(parsed.volatilityScore) || 60)),
           rationale: String(parsed.rationale || ''),
+          targetSymbol: safeSymbol,
           analysisSource: 'GEMINI',
           model: 'gemini-4-hydrogen',
           analyzedAt: new Date().toISOString(),
@@ -1720,14 +1763,19 @@ Determine:
   }
 
   if (!trendAnalysis) {
-    trendAnalysis = computeDeterministicArticleTrend({
-      title: params.title.trim(),
-      summary: String(params.summary),
-      features,
-    });
+    trendAnalysis = {
+      ...computeDeterministicArticleTrend({
+        title: params.title.trim(),
+        summary: String(params.summary),
+        features,
+      }),
+      targetSymbol: safeSymbol,
+    };
+  } else if (!trendAnalysis.targetSymbol) {
+    trendAnalysis.targetSymbol = safeSymbol;
   }
 
-  trendMemoryCache.set(safeArticleId, trendAnalysis);
+  trendMemoryCache.set(memKey, trendAnalysis);
   await upsertTrendAnalysis({
     cacheKey,
     articleId: safeArticleId,
@@ -1903,6 +1951,7 @@ app.post('/api/news/analyze-trend', async (req, res) => {
       summary = '',
       pubDate = '',
       symbol = 'SPY',
+      yahooSymbol,
       forceRefresh = false,
     } = req.body ?? {};
 
@@ -1911,6 +1960,8 @@ app.post('/api/news/analyze-trend', async (req, res) => {
     }
 
     const safeSymbolPreview = typeof symbol === 'string' && symbol.trim() ? symbol.trim().toUpperCase() : 'SPY';
+    const safeYahooSymbol =
+      typeof yahooSymbol === 'string' && yahooSymbol.trim() ? yahooSymbol.trim().toUpperCase() : undefined;
     const safeArticleId =
       typeof articleId === 'string' && articleId.trim()
         ? articleId.trim()
@@ -1922,6 +1973,7 @@ app.post('/api/news/analyze-trend', async (req, res) => {
       summary: String(summary),
       pubDate: String(pubDate),
       symbol: safeSymbolPreview,
+      yahooSymbol: safeYahooSymbol,
       forceRefresh: Boolean(forceRefresh),
     });
 
@@ -2008,13 +2060,15 @@ app.post('/api/news/inject', async (req, res) => {
       now,
     });
 
-    const primarySym = baseItem.affectedTickers[0]?.symbol || baseItem.targetSymbol || 'SPY';
+    const primaryAffected = baseItem.affectedTickers[0];
+    const primarySym = baseItem.targetSymbol || primaryAffected?.symbol || 'SPY';
     const trendRes = await computeAndCacheArticleTrend({
       articleId: baseItem.id,
       title: baseItem.headline,
       summary: baseItem.summary,
       pubDate: baseItem.pubDate || now.toISOString(),
       symbol: primarySym,
+      yahooSymbol: primaryAffected?.isExternal ? primaryAffected.yahooSymbol : undefined,
     });
 
     const scoredItem = {
@@ -2052,7 +2106,11 @@ app.delete('/api/news/manual/:articleId', async (req, res) => {
     return res.status(400).json({ ok: false, error: 'Invalid manual article ID' });
   }
   await deletePersistedManualArticle(articleId);
-  trendMemoryCache.delete(articleId);
+  for (const key of trendMemoryCache.keys()) {
+    if (key === articleId || key.startsWith(`${articleId}:`)) {
+      trendMemoryCache.delete(key);
+    }
+  }
   return res.json({ ok: true, articleId });
 });
 

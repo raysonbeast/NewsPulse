@@ -14,6 +14,7 @@ export const YAHOO_SYMBOL_MAP: Record<string, string> = {
   ETH: 'ETH-USD',
   'CL.1': 'CL=F',
   'GC.1': 'GC=F',
+  DXY: 'DX-Y.NYB',
   'EUR/USD': 'EURUSD=X',
   'USD/JPY': 'USDJPY=X',
   'GBP/USD': 'GBPUSD=X',

@@ -280,8 +280,10 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
     );
   };
 
-  const getRealTickerDisplay = (symbol: string) => {
-    const q = quotesBySymbol[symbol.toUpperCase()];
+  const getRealTickerDisplay = (symbol: string, yahooSymbol?: string) => {
+    const q =
+      quotesBySymbol[symbol.toUpperCase()] ??
+      (yahooSymbol ? quotesBySymbol[yahooSymbol.toUpperCase()] : undefined);
     if (q?.hasRealQuote && q.price > 0) {
       return {
         hasReal: true,
@@ -577,12 +579,22 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
             const isExpanded = expandedNewsId === item.id;
             const isManual = isManualNewsItem(item);
             const primaryAffected = item.affectedTickers[0];
+            const primarySymbol = (item.targetSymbol || primaryAffected?.symbol || '').toUpperCase();
+            const isMacroItem = Boolean(item.isMacroFallback || primaryAffected?.isMacroBenchmark);
             const validUrl = item.url ? sanitizeExternalNewsUrl(item.url) : undefined;
-            const trend = item.trendAnalysis;
+            const rawTrend = item.trendAnalysis;
+            const trendTargetSym = (rawTrend?.targetSymbol || '').toUpperCase();
+            const trendFeatureSym = (rawTrend?.features?.symbol || '').toUpperCase();
+            const trendMatchesPrimary =
+              Boolean(rawTrend) &&
+              (!primarySymbol ||
+                ((!trendTargetSym || trendTargetSym === primarySymbol) &&
+                  (!trendFeatureSym || trendFeatureSym === primarySymbol)));
+            const trend = trendMatchesPrimary ? rawTrend : undefined;
             const isAnalyzingTrend = Boolean(analyzingArticleIds?.has(item.id));
             const displayVolatility = trend?.volatilityScore ?? item.volatilityScore;
             const primaryQuote = primaryAffected
-              ? getRealTickerDisplay(primaryAffected.symbol)
+              ? getRealTickerDisplay(primaryAffected.symbol, primaryAffected.yahooSymbol)
               : null;
 
             return (
@@ -770,29 +782,63 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
                   <div className="shrink-0 flex items-center md:flex-col md:items-end gap-2 tabular-nums">
                     {getActionBadge(item.primaryAction)}
                     {primaryAffected && primaryQuote && (
-                      <button
-                        type="button"
-                        data-testid={`signal-target-${primaryAffected.symbol}`}
-                        onClick={() => (onOpenChart ?? onSelectStock)(primaryAffected.symbol)}
-                        title={`Open ${primaryAffected.symbol} chart`}
-                        className="text-xs font-mono inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-transparent hover:border-white/[0.14] hover:bg-white/[0.06] text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                      >
-                        <span className="text-zinc-500">Target:</span>
-                        <span className="font-semibold text-white underline decoration-white/30 underline-offset-2">
-                          {primaryAffected.symbol}
-                        </span>
-                        <span
-                          className={
-                            !primaryQuote.hasReal
-                              ? 'text-zinc-500'
-                              : primaryQuote.isUp
-                              ? 'text-emerald-400'
-                              : 'text-rose-400'
+                      <div className="flex flex-col md:items-end gap-1">
+                        <button
+                          type="button"
+                          data-testid={`signal-target-${primaryAffected.symbol}`}
+                          onClick={() => (onOpenChart ?? onSelectStock)(primaryAffected.symbol)}
+                          title={
+                            !primaryQuote.hasReal && primaryAffected.isExternal
+                              ? `External ticker not in 561-ticker master list — click to look up quote/chart`
+                              : isMacroItem
+                              ? `Macro benchmark for ${item.primarySector} — click to open chart`
+                              : `Open ${primaryAffected.symbol} chart`
                           }
+                          className="text-xs font-mono inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-transparent hover:border-white/[0.14] hover:bg-white/[0.06] text-zinc-400 hover:text-white transition-colors cursor-pointer"
                         >
-                          {primaryQuote.deltaLabel}
-                        </span>
-                      </button>
+                          <span className="text-zinc-500">Target:</span>
+                          <span className="font-semibold text-white underline decoration-white/30 underline-offset-2">
+                            {primaryAffected.symbol}
+                          </span>
+                          <span
+                            className={
+                              !primaryQuote.hasReal
+                                ? 'text-zinc-500'
+                                : primaryQuote.isUp
+                                ? 'text-emerald-400'
+                                : 'text-rose-400'
+                            }
+                          >
+                            {primaryQuote.hasReal
+                              ? primaryQuote.deltaLabel
+                              : primaryAffected.isExternal
+                              ? 'Unquoted'
+                              : primaryQuote.deltaLabel}
+                          </span>
+                        </button>
+                        {!primaryQuote.hasReal && primaryAffected.isExternal ? (
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/20"
+                            title="Extracted directly from article text — not in the 561-ticker master list"
+                          >
+                            External · Unquoted
+                          </span>
+                        ) : isMacroItem ? (
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-indigo-500/10 text-indigo-300 border border-indigo-500/20"
+                            title="No specific company named — mapped to macro/index benchmark"
+                          >
+                            Macro
+                          </span>
+                        ) : primaryAffected.isExternal ? (
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/[0.05] text-zinc-300 border border-white/[0.1]"
+                            title="Extracted directly from article text — live quote fetched externally"
+                          >
+                            External
+                          </span>
+                        ) : null}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -805,22 +851,29 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
                     </span>
 
                     {item.affectedTickers.map((t) => {
-                      const qDisplay = getRealTickerDisplay(t.symbol);
+                      const qDisplay = getRealTickerDisplay(t.symbol, t.yahooSymbol);
                       return (
                         <button
                           key={t.symbol}
                           type="button"
                           onClick={() => onSelectStock(t.symbol)}
-                          className={`px-2 py-0.5 rounded-full font-mono text-[11px] border transition-colors cursor-pointer tabular-nums ${
+                          className={`px-2 py-0.5 rounded-full font-mono text-[11px] border transition-colors cursor-pointer tabular-nums inline-flex items-center gap-1 ${
                             !qDisplay.hasReal
                               ? 'bg-white/[0.03] text-zinc-400 border-white/[0.08] hover:border-white/20'
                               : qDisplay.isUp
                               ? 'bg-emerald-500/[0.08] text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/15'
                               : 'bg-rose-500/[0.08] text-rose-300 border-rose-500/20 hover:bg-rose-500/15'
                           }`}
-                          title={`${t.name} — Real Market Delta: ${qDisplay.deltaLabel}`}
+                          title={`${t.name}${t.isExternal ? ' (External)' : t.isMacroBenchmark ? ' (Macro Benchmark)' : ''} — Real Market Delta: ${qDisplay.deltaLabel}`}
                         >
-                          {t.symbol} {qDisplay.deltaLabel}
+                          <span>{t.symbol}</span>
+                          <span>{qDisplay.deltaLabel}</span>
+                          {t.isExternal && (
+                            <span className="text-[9px] text-amber-300/80 uppercase">Ext</span>
+                          )}
+                          {!t.isExternal && t.isMacroBenchmark && (
+                            <span className="text-[9px] text-indigo-300/80 uppercase">Macro</span>
+                          )}
                         </button>
                       );
                     })}
@@ -911,13 +964,13 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
 
                       <div className="space-y-2">
                         {item.affectedTickers.map((ticker) => {
-                          const qDisplay = getRealTickerDisplay(ticker.symbol);
+                          const qDisplay = getRealTickerDisplay(ticker.symbol, ticker.yahooSymbol);
                           return (
                             <div
                               key={ticker.symbol}
                               className="bg-black/50 px-3.5 py-2.5 rounded-xl border border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2 tabular-nums"
                             >
-                              <div className="flex items-center gap-2.5">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => onSelectStock(ticker.symbol)}
@@ -927,6 +980,16 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
                                 </button>
                                 <span className="text-zinc-400 text-xs">{ticker.name}</span>
                                 <span className="text-[11px] text-zinc-600">{ticker.exchange}</span>
+                                {ticker.isExternal && (
+                                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                                    External
+                                  </span>
+                                )}
+                                {!ticker.isExternal && ticker.isMacroBenchmark && (
+                                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-mono bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+                                    Macro
+                                  </span>
+                                )}
                               </div>
 
                               <div className="flex items-center gap-3">

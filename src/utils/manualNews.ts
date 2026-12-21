@@ -344,7 +344,7 @@ export function buildManualNewsItem(params: {
       const factor = Math.max(0.45, 1 - index * 0.16);
       return {
         symbol: sym,
-        name: meta?.name ?? existing?.name ?? `${sym} Equity`,
+        name: meta?.name ?? existing?.name ?? `${sym} (External Ticker)`,
         sector: (params.sector ?? '').trim() || meta?.sector || finalSector,
         exchange: meta ? mapUniverseExchange(meta.exchange) : existing?.exchange ?? 'NYSE',
         action: mapFollowAction(analysis.primaryAction, index),
@@ -357,12 +357,17 @@ export function buildManualNewsItem(params: {
         targetPriceDelta: Number((analysis.targetPriceDelta * factor).toFixed(2)),
         currentPrice: null,
         rationale: `${analysis.primaryAction} signal generated from manual wire targeting ${sym} (${finalSector}).`,
+        isExternal: !meta,
+        isMacroBenchmark: false,
+        matchSource: 'MANUAL',
       };
     });
 
-    const extraAuto = analysis.affectedTickers
-      .filter((t) => !parsedTickers.includes(t.symbol))
-      .slice(0, Math.max(0, 4 - manualEntities.length));
+    const extraAuto = analysis.isMacroFallback
+      ? []
+      : analysis.affectedTickers
+          .filter((t) => !parsedTickers.includes(t.symbol) && !t.isMacroBenchmark)
+          .slice(0, Math.max(0, 4 - manualEntities.length));
 
     affectedTickers = [...manualEntities, ...extraAuto];
     targetSymbol = parsedTickers[0];
