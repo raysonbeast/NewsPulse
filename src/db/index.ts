@@ -19,17 +19,21 @@ export const isDatabaseConfigured = () =>
       process.env.SQL_DB_NAME
   );
 
+const sqlHost = process.env.SQL_HOST?.trim() || undefined;
+const isUnixSocketHost = Boolean(sqlHost && sqlHost.startsWith('/'));
 const parsedSqlPort = Number(process.env.SQL_PORT || 5432);
 const sqlPort = Number.isFinite(parsedSqlPort) && parsedSqlPort > 0 ? parsedSqlPort : 5432;
+// Cloud SQL Auth Proxy and local Unix sockets handle transport security outside the socket
+// and reject PostgreSQL SSL negotiation requests.
 const sqlSsl =
-  process.env.SQL_SSL === 'true'
+  !isUnixSocketHost && process.env.SQL_SSL === 'true'
     ? { rejectUnauthorized: process.env.SQL_SSL_REJECT_UNAUTHORIZED !== 'false' }
     : undefined;
 
 export const createPool = () => {
   if (!global._postgresPool) {
     global._postgresPool = new Pool({
-      host: process.env.SQL_HOST,
+      host: sqlHost,
       port: sqlPort,
       user: process.env.SQL_USER,
       password: process.env.SQL_PASSWORD,

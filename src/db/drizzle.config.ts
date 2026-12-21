@@ -9,8 +9,9 @@ const sqlPort = Number.isFinite(sqlPortRaw) && sqlPortRaw > 0 ? sqlPortRaw : 543
 const sqlDbName = process.env.SQL_DB_NAME;
 const user = process.env.SQL_ADMIN_USER;
 const password = process.env.SQL_ADMIN_PASSWORD;
+const isUnixSocketHost = Boolean(sqlHost && sqlHost.startsWith('/'));
 const sslConfig =
-  process.env.SQL_SSL === 'true'
+  !isUnixSocketHost && process.env.SQL_SSL === 'true'
     ? { rejectUnauthorized: process.env.SQL_SSL_REJECT_UNAUTHORIZED !== 'false' }
     : false;
 

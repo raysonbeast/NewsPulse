@@ -424,16 +424,55 @@ function getUniverseNameIndex(): NameIndexEntry[] {
   return cachedNameIndex;
 }
 
-function spansOverlap(a: TextSpan, b: TextSpan): boolean {
-  return a.start < b.end && b.start < a.end;
+/**
+ * Sorted disjoint interval set giving O(log k) overlap checks instead of quadratic scans.
+ */
+class SpanTracker {
+  private readonly intervals: TextSpan[] = [];
+
+  private lowerBound(start: number): number {
+    let lo = 0;
+    let hi = this.intervals.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.intervals[mid].end <= start) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  }
+
+  hasOverlap(span: TextSpan): boolean {
+    const idx = this.lowerBound(span.start);
+    return idx < this.intervals.length && this.intervals[idx].start < span.end;
+  }
+
+  claim(span: TextSpan): void {
+    const idx = this.lowerBound(span.start);
+    let mergedStart = span.start;
+    let mergedEnd = span.end;
+    let removeCount = 0;
+
+    while (idx + removeCount < this.intervals.length) {
+      const cur = this.intervals[idx + removeCount];
+      if (cur.start > mergedEnd) break;
+      mergedStart = Math.min(mergedStart, cur.start);
+      mergedEnd = Math.max(mergedEnd, cur.end);
+      removeCount++;
+    }
+
+    this.intervals.splice(idx, removeCount, { start: mergedStart, end: mergedEnd });
+  }
 }
 
-function isSpanClaimed(claimed: TextSpan[], span: TextSpan): boolean {
-  return claimed.some((c) => spansOverlap(c, span));
+function isSpanClaimed(claimed: SpanTracker, span: TextSpan): boolean {
+  return claimed.hasOverlap(span);
 }
 
-function claimSpan(claimed: TextSpan[], span: TextSpan): void {
-  claimed.push(span);
+function claimSpan(claimed: SpanTracker, span: TextSpan): void {
+  claimed.claim(span);
 }
 
 /**
@@ -480,9 +519,10 @@ function normalizeExchangeTicker(
   };
 }
 
-function extractCandidatesFromZone(text: string, inHeadline: boolean): RawCandidate[] {
+function extractCandidatesFromZone(rawText: string, inHeadline: boolean): RawCandidate[] {
+  const text = rawText.length > 8000 ? rawText.slice(0, 8000) : rawText;
   if (!text || !text.trim()) return [];
-  const claimed: TextSpan[] = [];
+  const claimed = new SpanTracker();
   const candidates: RawCandidate[] = [];
 
   // ── Priority 1: Explicit exchange-qualified tickers (e.g., NasdaqGS:SPCX, NYSE:APO, NASDAQ:NVDA, LSE:BARC)

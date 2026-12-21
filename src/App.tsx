@@ -154,7 +154,7 @@ export default function App() {
   const seenYahooIdsRef = useRef<Set<string>>(new Set());
   const trendRequestedIdsRef = useRef<Set<string>>(new Set());
 
-  const { watchlist } = useAuth();
+  const { watchlist, idToken } = useAuth();
 
   // Live 30-second Finnhub Quote -> Gemini Prompt state
   const [finnhubQuote, setFinnhubQuote] = useState<FinnhubQuote | null>(null);
@@ -933,6 +933,10 @@ export default function App() {
   // Manual News Injection handler (text or URL)
   const handleInjectManualNews = useCallback(
     async (payload: ManualNewsInjectRequest): Promise<ManualInjectSubmitResult> => {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (idToken) {
+        headers.Authorization = `Bearer ${idToken}`;
+      }
       const res = await safeFetchJson<{
         ok: boolean;
         item?: NewsItem;
@@ -941,7 +945,7 @@ export default function App() {
         error?: string;
       }>('/api/news/inject', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(payload),
       });
 
@@ -984,7 +988,7 @@ export default function App() {
         extractionMessage: res.data.extractionMessage,
       };
     },
-    [dispatchAlert, volatilityThreshold]
+    [dispatchAlert, volatilityThreshold, idToken]
   );
 
   const handleRemoveManualNews = useCallback(async (articleId: string) => {
@@ -993,10 +997,15 @@ export default function App() {
       savePersistedManualNews(next);
       return next;
     });
+    const headers: Record<string, string> = {};
+    if (idToken) {
+      headers.Authorization = `Bearer ${idToken}`;
+    }
     await safeFetchJson<{ ok: boolean }>(`/api/news/manual/${encodeURIComponent(articleId)}`, {
       method: 'DELETE',
+      headers,
     });
-  }, []);
+  }, [idToken]);
 
   // Automatic 5-minute (300_000 ms) polling loop for Yahoo Finance RSS news
   useEffect(() => {

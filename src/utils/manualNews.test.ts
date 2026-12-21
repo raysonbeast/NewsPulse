@@ -26,7 +26,15 @@ test('validatePublicHttpUrl permits http/https public URLs and rejects unsafe sc
   assert.equal(validatePublicHttpUrl('http://169.254.169.254/latest/meta-data/').ok, false);
   assert.equal(validatePublicHttpUrl('https://10.0.0.1/internal').ok, false);
   assert.equal(validatePublicHttpUrl('https://192.168.1.50/router').ok, false);
+  assert.equal(validatePublicHttpUrl('https://evil.example/article').ok, false);
+  assert.equal(validatePublicHttpUrl('https://reuters.com.evil.example/article').ok, false);
+  assert.equal(validatePublicHttpUrl('http://127.0.0.1:8080/admin').ok, false);
+  assert.equal(validatePublicHttpUrl('https://www.reuters.com:8443/markets').ok, false);
   assert.equal(isBlockedPrivateHostOrIp('::1'), true);
+  assert.equal(isBlockedPrivateHostOrIp('::ffff:127.0.0.1'), true);
+  assert.equal(isBlockedPrivateHostOrIp('::ffff:7f00:1'), true);
+  assert.equal(isBlockedPrivateHostOrIp('0177.0.0.1'), true);
+  assert.equal(isBlockedPrivateHostOrIp('2130706433'), true);
   assert.equal(isBlockedPrivateHostOrIp('fe80::1'), true);
   assert.equal(isBlockedPrivateHostOrIp('8.8.8.8'), false);
 });
@@ -92,9 +100,11 @@ test('buildManualNewsItem scores headline, applies explicit tickers/sector/sourc
 });
 
 test('deriveFallbackHeadlineFromUrl generates clean fallback title when scraping is blocked', () => {
-  const fallback = deriveFallbackHeadlineFromUrl(
-    'https://www.bloomberg.com/news/articles/2026-11-28/oil-futures-surge-on-opec-supply-curbs'
-  );
-  assert.ok(fallback.includes('bloomberg.com'));
+  const sourceUrl =
+    'https://www.bloomberg.com/news/articles/2026-11-28/oil-futures-surge-on-opec-supply-curbs';
+  const expectedHost = new URL(sourceUrl).hostname.replace(/^www\./i, '');
+  const fallback = deriveFallbackHeadlineFromUrl(sourceUrl);
+  assert.equal(expectedHost, 'bloomberg.com');
+  assert.ok(fallback.startsWith(`${expectedHost}: `));
   assert.ok(fallback.toLowerCase().includes('oil futures surge'));
 });

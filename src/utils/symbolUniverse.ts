@@ -36,11 +36,11 @@ export const VALID_UNIVERSE_FILTERS: MarketUniverseFilter[] = [
  * Normalizes ticker commands such as "cost <go>" or "brk.b" into clean symbols.
  */
 export function normalizeTickerInput(raw: string): string {
-  return raw
-    .trim()
-    .toUpperCase()
-    .replace(/\s*<GO>\s*$/i, '')
-    .trim();
+  const upper = raw.trim().toUpperCase();
+  if (upper.endsWith('<GO>')) {
+    return upper.slice(0, -4).trimEnd();
+  }
+  return upper;
 }
 
 /**

@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import crypto from 'node:crypto';
 import express from 'express';
+import rateLimit from 'express-rate-limit';
+import sanitizeHtml from 'sanitize-html';
 import dotenv from 'dotenv';
 import path from 'path';
 import dns from 'node:dns/promises';
@@ -17,6 +20,7 @@ import {
   isValidFinnhubQuote,
   buildGeminiFinnhubPrompt,
   computeDeterministicFinnhubAnalysis,
+  FinnhubQuote,
   GeminiFinnhubAnalysis,
 } from './src/utils/finnhubQuote.ts';
 import {
@@ -55,7 +59,7 @@ import {
   filterSymbolUniverse,
   paginateSymbols,
 } from './src/utils/symbolUniverse.ts';
-import { requireAuth, AuthRequest } from './src/middleware/auth.ts';
+import { requireAuth, requireAuthOrAdminToken, AuthRequest } from './src/middleware/auth.ts';
 import {
   addUserWatchlistSymbol,
   getOrCreateUser,
@@ -66,6 +70,7 @@ import {
   buildManualNewsItem,
   deriveFallbackHeadlineFromUrl,
   extractArticleMetadataFromHtml,
+  isAllowedFinancialHost,
   isBlockedPrivateHostOrIp,
   validatePublicHttpUrl,
 } from './src/utils/manualNews.ts';
@@ -110,12 +115,74 @@ const app = express();
 const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
-app.use(express.json({ limit: '512kb' }));
+app.use(express.json({ limit: '64kb' }));
+
+const apiReadLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { ok: false, error: 'Too many API requests. Please retry shortly.' },
+});
+
+const authLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { ok: false, error: 'Too many authenticated requests. Please retry shortly.' },
+});
+
+const expensiveActionLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { ok: false, error: 'Rate limit exceeded for analysis or fetch endpoint. Please wait a minute.' },
+});
+
+const staticSpaLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 180,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+});
+
+app.use('/api', apiReadLimiter);
+
+function requireJsonContentType(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  const ct = (req.headers['content-type'] || '').toLowerCase();
+  if (!ct.includes('application/json')) {
+    return res.status(415).json({ ok: false, error: 'Content-Type must be application/json.' });
+  }
+  return next();
+}
+
+function setBoundedMapEntry<K, V>(map: Map<K, V>, key: K, value: V, maxSize: number): void {
+  if (map.has(key)) {
+    map.delete(key);
+  } else if (map.size >= maxSize) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) {
+      map.delete(oldestKey);
+    }
+  }
+  map.set(key, value);
+}
+
+const MAX_CANDLES_CACHE = 300;
+const MAX_TREND_CACHE = 500;
+const MAX_QUOTE_SIGNAL_CACHE = 500;
 
 function getConfiguredKey(val: string | undefined, placeholder: string): string | null {
   const cleaned = cleanEnvValue(val);
@@ -459,10 +526,15 @@ async function fetchYahooChartSeries(
     timeSeriesFeatures,
   };
 
-  candlesMemoryCache.set(cacheKey, {
-    expiresAt: Date.now() + 45_000,
-    result,
-  });
+  setBoundedMapEntry(
+    candlesMemoryCache,
+    cacheKey,
+    {
+      expiresAt: Date.now() + 45_000,
+      result,
+    },
+    MAX_CANDLES_CACHE
+  );
 
   return result;
 }
@@ -482,8 +554,8 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-// Authenticated user session & watchlist endpoints (protected by Firebase Auth)
-app.get('/api/user/session', requireAuth, async (req: AuthRequest, res) => {
+// Authenticated user session & watchlist endpoints (protected by Firebase Auth + rate limiting)
+app.get('/api/user/session', authLimiter, requireAuth, async (req: AuthRequest, res) => {
   try {
     const uid = req.user!.uid;
     const email = req.user!.email || `${uid}@firebase.local`;
@@ -500,7 +572,7 @@ app.get('/api/user/session', requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
-app.post('/api/user/watchlist', requireAuth, async (req: AuthRequest, res) => {
+app.post('/api/user/watchlist', authLimiter, requireJsonContentType, requireAuth, async (req: AuthRequest, res) => {
   try {
     const rawSymbol = typeof req.body?.symbol === 'string' ? req.body.symbol : '';
     const symbol = validateSymbol(rawSymbol);
@@ -516,7 +588,7 @@ app.post('/api/user/watchlist', requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
-app.delete('/api/user/watchlist/:symbol', requireAuth, async (req: AuthRequest, res) => {
+app.delete('/api/user/watchlist/:symbol', authLimiter, requireAuth, async (req: AuthRequest, res) => {
   try {
     const symbol = validateSymbol(req.params.symbol || '');
     const uid = req.user!.uid;
@@ -963,10 +1035,10 @@ app.get('/api/finnhub/quote', async (req, res) => {
   }
 });
 
-// Passes the exact Finnhub quote JSON directly into the Gemini-4-Hydrogen prompt
-app.post('/api/finnhub/analyze-quote', async (req, res) => {
+// Passes the validated/server-verified Finnhub quote JSON directly into the Gemini-4-Hydrogen prompt
+app.post('/api/finnhub/analyze-quote', expensiveActionLimiter, requireJsonContentType, async (req, res) => {
   try {
-    const { symbol, quote } = req.body ?? {};
+    const { symbol, quote: rawClientQuote } = req.body ?? {};
     if (typeof symbol !== 'string' || !symbol.trim()) {
       return res.status(400).json({ ok: false, error: 'Ticker symbol is required' });
     }
@@ -981,15 +1053,76 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
       });
     }
 
-    if (!isValidFinnhubQuote(quote)) {
-      return res.status(400).json({
-        ok: false,
-        error: 'Valid Finnhub quote JSON payload ({ c, h, l, o, pc, t }) is required',
-      });
+    // Verify quote authenticity: when FINNHUB_API_KEY is configured, fetch authoritatively from Finnhub server-side.
+    // Otherwise validate strict schema & financial invariants and strip any untrusted extra properties.
+    let quote: FinnhubQuote | null = null;
+    let quoteAuthenticity: 'SERVER_VERIFIED' | 'VALIDATED_CLIENT_SNAPSHOT' = 'VALIDATED_CLIENT_SNAPSHOT';
+    const finnhubKey = getConfiguredKey(process.env.FINNHUB_API_KEY, 'MY_FINNHUB_API_KEY');
+    if (finnhubKey) {
+      try {
+        const finnhubSymbol = mapToFinnhubSymbol(safeSymbol);
+        const authoritativeUrl = buildFinnhubQuoteUrl(finnhubSymbol, finnhubKey);
+        const authRes = await fetch(authoritativeUrl, {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(6_000),
+        });
+        if (authRes.ok) {
+          const authJson = await authRes.json();
+          if (isValidFinnhubQuote(authJson)) {
+            quote = {
+              c: authJson.c,
+              d: typeof authJson.d === 'number' && Number.isFinite(authJson.d) ? authJson.d : null,
+              dp: typeof authJson.dp === 'number' && Number.isFinite(authJson.dp) ? authJson.dp : null,
+              h: authJson.h,
+              l: authJson.l,
+              o: authJson.o,
+              pc: authJson.pc,
+              t: authJson.t,
+            };
+            quoteAuthenticity = 'SERVER_VERIFIED';
+          }
+        }
+      } catch {
+        // Fall through to strict schema verification of provided quote payload
+      }
+    }
+
+    if (!quote) {
+      if (!isValidFinnhubQuote(rawClientQuote)) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Valid Finnhub quote JSON payload ({ c, h, l, o, pc, t }) is required',
+        });
+      }
+      const nowSec = Math.floor(Date.now() / 1000);
+      const maxSkewSec = 366 * 86400;
+      if (
+        rawClientQuote.h < rawClientQuote.l ||
+        rawClientQuote.c <= 0 ||
+        rawClientQuote.o < 0 ||
+        rawClientQuote.pc < 0 ||
+        Math.abs(rawClientQuote.t - nowSec) > maxSkewSec
+      ) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Quote payload failed integrity bounds (price/high/low/timestamp).',
+        });
+      }
+      // Reconstruct clean object with only allowlisted numeric fields to strip injected properties
+      quote = {
+        c: rawClientQuote.c,
+        d: typeof rawClientQuote.d === 'number' && Number.isFinite(rawClientQuote.d) ? rawClientQuote.d : null,
+        dp: typeof rawClientQuote.dp === 'number' && Number.isFinite(rawClientQuote.dp) ? rawClientQuote.dp : null,
+        h: rawClientQuote.h,
+        l: rawClientQuote.l,
+        o: rawClientQuote.o,
+        pc: rawClientQuote.pc,
+        t: Math.round(rawClientQuote.t),
+      };
     }
 
     const prompt = buildGeminiFinnhubPrompt(safeSymbol, quote);
-    const quoteCacheKey = `quote:${safeSymbol}:${Math.round(quote.t)}`;
+    const quoteCacheKey = `quote:${safeSymbol}:${quoteAuthenticity}:${Math.round(quote.t)}`;
 
     // Check in-memory & PostgreSQL cache first so unchanged quotes don't burn Gemini quota
     const memSignal = finnhubSignalMemoryCache.get(quoteCacheKey);
@@ -1000,6 +1133,7 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
         cached: true,
         configured: !!aiClient,
         quotaExceeded: memFallback,
+        quoteAuthenticity,
         analysisSource: memSignal.analysisSource,
         model: memSignal.model,
         symbol: safeSymbol,
@@ -1013,13 +1147,14 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
 
     const dbSignal = await getCachedFinnhubQuoteSignal(safeSymbol, quote.t).catch(() => null);
     if (dbSignal) {
-      finnhubSignalMemoryCache.set(quoteCacheKey, dbSignal);
+      setBoundedMapEntry(finnhubSignalMemoryCache, quoteCacheKey, dbSignal, MAX_QUOTE_SIGNAL_CACHE);
       const dbFallback = dbSignal.analysisSource === 'TIME_SERIES_FALLBACK';
       return res.json({
         ok: true,
         cached: true,
         configured: !!aiClient,
         quotaExceeded: dbFallback,
+        quoteAuthenticity,
         analysisSource: dbSignal.analysisSource,
         model: dbSignal.model,
         symbol: safeSymbol,
@@ -1043,17 +1178,22 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
     }
 
     const buildFinnhubFallbackResponse = (notice: string, quotaExceeded = true) => {
-      const fallbackAnalysis = computeDeterministicFinnhubAnalysis(safeSymbol, quote);
+      const fallbackAnalysis = computeDeterministicFinnhubAnalysis(safeSymbol, quote!);
       const analyzedAt = new Date().toISOString();
-      finnhubSignalMemoryCache.set(quoteCacheKey, {
-        analysis: fallbackAnalysis,
-        model: 'deterministic-intraday-v1',
-        analysisSource: 'TIME_SERIES_FALLBACK',
-        analyzedAt,
-      });
+      setBoundedMapEntry(
+        finnhubSignalMemoryCache,
+        quoteCacheKey,
+        {
+          analysis: fallbackAnalysis,
+          model: 'deterministic-intraday-v1',
+          analysisSource: 'TIME_SERIES_FALLBACK',
+          analyzedAt,
+        },
+        MAX_QUOTE_SIGNAL_CACHE
+      );
       void persistFinnhubGeminiSignal({
         symbol: safeSymbol,
-        quoteTimestamp: quote.t,
+        quoteTimestamp: quote!.t,
         model: 'deterministic-intraday-v1',
         analysisSource: 'TIME_SERIES_FALLBACK',
         analysis: fallbackAnalysis,
@@ -1190,12 +1330,17 @@ app.post('/api/finnhub/analyze-quote', async (req, res) => {
 
     const analysis = JSON.parse(rawText) as GeminiFinnhubAnalysis;
     const analyzedAt = new Date().toISOString();
-    finnhubSignalMemoryCache.set(quoteCacheKey, {
-      analysis,
-      model: 'gemini-4-hydrogen',
-      analysisSource: 'GEMINI',
-      analyzedAt,
-    });
+    setBoundedMapEntry(
+      finnhubSignalMemoryCache,
+      quoteCacheKey,
+      {
+        analysis,
+        model: 'gemini-4-hydrogen',
+        analysisSource: 'GEMINI',
+        analyzedAt,
+      },
+      MAX_QUOTE_SIGNAL_CACHE
+    );
     void persistFinnhubGeminiSignal({
       symbol: safeSymbol,
       quoteTimestamp: quote.t,
@@ -1591,12 +1736,19 @@ async function computeAndCacheArticleTrend(params: {
     }
   }
 
-  const safeArticleId = params.articleId.trim();
-  const memKey = trendCacheKey(safeArticleId, safeSymbol);
-  const cacheKey = `article:${safeArticleId}:${safeSymbol}`;
+  const safeArticleId = params.articleId.trim().slice(0, 128);
+  const safeTitle = params.title.trim().slice(0, 300);
+  const safeSummary = String(params.summary).slice(0, 2000);
+  const contentHash = crypto
+    .createHash('sha256')
+    .update(`${safeTitle}\n${safeSummary}`)
+    .digest('hex')
+    .slice(0, 12);
+  const memKey = `${trendCacheKey(safeArticleId, safeSymbol)}:${contentHash}`;
+  const cacheKey = `article:${safeArticleId}:${safeSymbol}:${contentHash}`;
 
   if (!params.forceRefresh) {
-    const memCached = trendMemoryCache.get(memKey);
+    const memCached = trendMemoryCache.get(memKey) ?? trendMemoryCache.get(trendCacheKey(safeArticleId, safeSymbol));
     if (memCached) {
       const cooldown = geminiCooldown.shouldSkipGemini();
       const isFallback = memCached.analysisSource === 'TIME_SERIES_FALLBACK';
@@ -1614,7 +1766,7 @@ async function computeAndCacheArticleTrend(params: {
     const dbCached = await getCachedTrendAnalysis(cacheKey).catch(() => null);
     if (dbCached) {
       const hydrated = { ...dbCached.trendAnalysis, targetSymbol: safeSymbol };
-      trendMemoryCache.set(memKey, hydrated);
+      setBoundedMapEntry(trendMemoryCache, memKey, hydrated, MAX_TREND_CACHE);
       const cooldown = geminiCooldown.shouldSkipGemini();
       const isFallback = hydrated.analysisSource === 'TIME_SERIES_FALLBACK';
       return {
@@ -1775,7 +1927,8 @@ Determine:
     trendAnalysis.targetSymbol = safeSymbol;
   }
 
-  trendMemoryCache.set(memKey, trendAnalysis);
+  setBoundedMapEntry(trendMemoryCache, memKey, trendAnalysis, MAX_TREND_CACHE);
+  setBoundedMapEntry(trendMemoryCache, trendCacheKey(safeArticleId, safeSymbol), trendAnalysis, MAX_TREND_CACHE);
   await upsertTrendAnalysis({
     cacheKey,
     articleId: safeArticleId,
@@ -1799,7 +1952,10 @@ Determine:
   };
 }
 
-async function assertResolvedPublicHost(urlObj: URL): Promise<void> {
+async function assertResolvedPublicHost(urlObj: URL): Promise<string> {
+  if (!isAllowedFinancialHost(urlObj.hostname)) {
+    throw new Error('URL domain is not in the trusted financial news allowlist.');
+  }
   if (isBlockedPrivateHostOrIp(urlObj.hostname)) {
     throw new Error('Private or internal hostnames cannot be fetched.');
   }
@@ -1812,6 +1968,7 @@ async function assertResolvedPublicHost(urlObj: URL): Promise<void> {
       throw new Error('Target host resolved to a restricted internal IP address.');
     }
   }
+  return urlObj.hostname.toLowerCase();
 }
 
 async function fetchPublicArticleMetadataWithFallback(rawUrl: string): Promise<{
@@ -1830,8 +1987,16 @@ async function fetchPublicArticleMetadataWithFallback(rawUrl: string): Promise<{
   let currentUrl = checked.url;
   try {
     for (let hop = 0; hop < 3; hop++) {
-      await assertResolvedPublicHost(currentUrl);
-      const upstreamRes = await fetch(currentUrl.toString(), {
+      const verifiedHost = await assertResolvedPublicHost(currentUrl);
+      // Pin outbound fetch strictly to HTTPS on the allowlisted, DNS-verified hostname
+      const pinnedUrl = new URL(
+        `${currentUrl.pathname}${currentUrl.search}`,
+        `https://${verifiedHost}`
+      );
+      if (!isAllowedFinancialHost(pinnedUrl.hostname)) {
+        throw new Error('URL domain is not in the trusted financial news allowlist.');
+      }
+      const upstreamRes = await fetch(pinnedUrl.href, {
         method: 'GET',
         redirect: 'manual',
         headers: {
@@ -1844,7 +2009,7 @@ async function fetchPublicArticleMetadataWithFallback(rawUrl: string): Promise<{
       if (upstreamRes.status >= 300 && upstreamRes.status < 400) {
         const loc = upstreamRes.headers.get('location');
         if (!loc) break;
-        const nextChecked = validatePublicHttpUrl(new URL(loc, currentUrl).toString());
+        const nextChecked = validatePublicHttpUrl(new URL(loc, pinnedUrl).toString());
         if (!nextChecked.ok) {
           throw new Error('Redirect pointed to a restricted or invalid URL.');
         }
@@ -1854,10 +2019,10 @@ async function fetchPublicArticleMetadataWithFallback(rawUrl: string): Promise<{
 
       if (!upstreamRes.ok) {
         return {
-          finalUrl: currentUrl.toString(),
+          finalUrl: pinnedUrl.toString(),
           extractedTitle: '',
           extractedSummary: '',
-          extractedSiteName: currentUrl.hostname.replace(/^www\./i, ''),
+          extractedSiteName: pinnedUrl.hostname.replace(/^www\./i, ''),
           extractionStatus: 'FALLBACK',
           extractionMessage: `Target site returned HTTP ${upstreamRes.status}; injected story using URL & provided details.`,
         };
@@ -1866,10 +2031,10 @@ async function fetchPublicArticleMetadataWithFallback(rawUrl: string): Promise<{
       const contentType = (upstreamRes.headers.get('content-type') || '').toLowerCase();
       if (contentType && !contentType.includes('text/html') && !contentType.includes('text/plain') && !contentType.includes('xml')) {
         return {
-          finalUrl: currentUrl.toString(),
+          finalUrl: pinnedUrl.toString(),
           extractedTitle: '',
           extractedSummary: '',
-          extractedSiteName: currentUrl.hostname.replace(/^www\./i, ''),
+          extractedSiteName: pinnedUrl.hostname.replace(/^www\./i, ''),
           extractionStatus: 'FALLBACK',
           extractionMessage: 'Target URL was not an HTML article; injected story using URL & provided details.',
         };
@@ -1896,15 +2061,21 @@ async function fetchPublicArticleMetadataWithFallback(rawUrl: string): Promise<{
         html = (await upstreamRes.text()).slice(0, 512 * 1024);
       }
 
-      const meta = extractArticleMetadataFromHtml(html, currentUrl.toString());
+      // Sanitize untrusted remote HTML with sanitize-html before linear metadata extraction
+      const sanitizedRemoteHtml = sanitizeHtml(html, {
+        allowedTags: ['html', 'head', 'body', 'meta', 'title', 'p'],
+        allowedAttributes: { meta: ['property', 'name', 'content'] },
+        nonTextTags: ['script', 'style', 'noscript', 'svg', 'iframe', 'textarea', 'option'],
+      });
+      const meta = extractArticleMetadataFromHtml(sanitizedRemoteHtml, pinnedUrl.toString());
       if (meta.title || meta.summary) {
         return {
-          finalUrl: currentUrl.toString(),
+          finalUrl: pinnedUrl.toString(),
           extractedTitle: meta.title,
           extractedSummary: meta.summary,
           extractedSiteName: meta.siteName,
           extractionStatus: 'EXTRACTED',
-          extractionMessage: `Extracted metadata from ${meta.siteName || currentUrl.hostname}.`,
+          extractionMessage: `Extracted metadata from ${meta.siteName || pinnedUrl.hostname}.`,
         };
       }
 
@@ -1943,7 +2114,7 @@ async function fetchPublicArticleMetadataWithFallback(rawUrl: string): Promise<{
 }
 
 // Per-Article + Time Series Market Trend Analysis Endpoint (cached & deduplicated in Cloud SQL)
-app.post('/api/news/analyze-trend', async (req, res) => {
+app.post('/api/news/analyze-trend', expensiveActionLimiter, requireJsonContentType, async (req, res) => {
   try {
     const {
       articleId,
@@ -1958,20 +2129,52 @@ app.post('/api/news/analyze-trend', async (req, res) => {
     if (typeof title !== 'string' || !title.trim()) {
       return res.status(400).json({ ok: false, error: 'Article title is required' });
     }
+    const cleanTitle = title.trim().slice(0, 300);
+    const cleanSummary = typeof summary === 'string' ? summary.trim().slice(0, 2000) : '';
+    const cleanPubDate =
+      typeof pubDate === 'string' && pubDate.trim() && !Number.isNaN(Date.parse(pubDate))
+        ? new Date(pubDate).toISOString()
+        : '';
 
-    const safeSymbolPreview = typeof symbol === 'string' && symbol.trim() ? symbol.trim().toUpperCase() : 'SPY';
-    const safeYahooSymbol =
-      typeof yahooSymbol === 'string' && yahooSymbol.trim() ? yahooSymbol.trim().toUpperCase() : undefined;
-    const safeArticleId =
-      typeof articleId === 'string' && articleId.trim()
-        ? articleId.trim()
-        : `article-${safeSymbolPreview}-${title.slice(0, 32)}`;
+    let safeSymbolPreview = 'SPY';
+    try {
+      safeSymbolPreview = validateSymbol(
+        typeof symbol === 'string' && symbol.trim() ? symbol.trim() : 'SPY'
+      );
+    } catch {
+      return res.status(400).json({ ok: false, error: 'Invalid ticker symbol' });
+    }
+
+    let safeYahooSymbol: string | undefined;
+    if (typeof yahooSymbol === 'string' && yahooSymbol.trim()) {
+      try {
+        safeYahooSymbol = validateSymbol(yahooSymbol.trim());
+      } catch {
+        return res.status(400).json({ ok: false, error: 'Invalid yahooSymbol' });
+      }
+    }
+
+    let safeArticleId: string;
+    if (typeof articleId === 'string' && articleId.trim()) {
+      const candidate = articleId.trim();
+      if (!/^[a-zA-Z0-9._:-]{1,128}$/.test(candidate)) {
+        return res.status(400).json({ ok: false, error: 'Invalid articleId format' });
+      }
+      safeArticleId = candidate;
+    } else {
+      const hash = crypto
+        .createHash('sha256')
+        .update(`${safeSymbolPreview}:${cleanTitle}`)
+        .digest('hex')
+        .slice(0, 16);
+      safeArticleId = `article-${safeSymbolPreview}-${hash}`;
+    }
 
     const analyzed = await computeAndCacheArticleTrend({
       articleId: safeArticleId,
-      title: title.trim(),
-      summary: String(summary),
-      pubDate: String(pubDate),
+      title: cleanTitle,
+      summary: cleanSummary,
+      pubDate: cleanPubDate,
       symbol: safeSymbolPreview,
       yahooSymbol: safeYahooSymbol,
       forceRefresh: Boolean(forceRefresh),
@@ -1990,8 +2193,8 @@ app.post('/api/news/analyze-trend', async (req, res) => {
   }
 });
 
-// Manual News Injection Endpoint (Paste Headline & Text OR Paste Public URL with SSRF Guard)
-app.post('/api/news/inject', async (req, res) => {
+// Manual News Injection Endpoint (Authenticated + SSRF Guard + Rate Limited)
+app.post('/api/news/inject', expensiveActionLimiter, requireJsonContentType, requireAuthOrAdminToken, async (req: AuthRequest, res) => {
   try {
     const {
       mode = 'text',
@@ -2003,9 +2206,9 @@ app.post('/api/news/inject', async (req, res) => {
       tickers = '',
     } = req.body ?? {};
 
-    let resolvedHeadline = typeof headline === 'string' ? headline.trim() : '';
-    let resolvedSummary = typeof body === 'string' ? body.trim() : '';
-    let resolvedSource = typeof source === 'string' ? source.trim() : '';
+    let resolvedHeadline = typeof headline === 'string' ? headline.trim().slice(0, 300) : '';
+    let resolvedSummary = typeof body === 'string' ? body.trim().slice(0, 4000) : '';
+    let resolvedSource = typeof source === 'string' ? source.trim().slice(0, 100) : '';
     let resolvedUrl: string | undefined;
     let extractionStatus: 'DIRECT' | 'EXTRACTED' | 'FALLBACK' = 'DIRECT';
     let extractionMessage = 'Custom article scored and indexed into NewsPulse feed.';
@@ -2100,7 +2303,7 @@ app.post('/api/news/inject', async (req, res) => {
   }
 });
 
-app.delete('/api/news/manual/:articleId', async (req, res) => {
+app.delete('/api/news/manual/:articleId', expensiveActionLimiter, requireAuthOrAdminToken, async (req: AuthRequest, res) => {
   const articleId = typeof req.params.articleId === 'string' ? req.params.articleId.trim() : '';
   if (!articleId.startsWith('manual-') || !/^[a-z0-9-]+$/i.test(articleId)) {
     return res.status(400).json({ ok: false, error: 'Invalid manual article ID' });
@@ -2115,7 +2318,7 @@ app.delete('/api/news/manual/:articleId', async (req, res) => {
 });
 
 // Endpoint to analyze custom or breaking headlines using AI + Quantitative Algorithm
-app.post('/api/analyze-headline', async (req, res) => {
+app.post('/api/analyze-headline', expensiveActionLimiter, requireJsonContentType, async (req, res) => {
   try {
     const { headline, summary = '' } = req.body ?? {};
     if (typeof headline !== 'string' || !headline.trim()) {
@@ -2187,7 +2390,7 @@ Respond in valid JSON matching the algorithmic assessment structure.`;
 });
 
 // Endpoint for deep geopolitical country risk analysis
-app.post('/api/geopolitical-impact', async (req, res) => {
+app.post('/api/geopolitical-impact', expensiveActionLimiter, requireJsonContentType, async (req, res) => {
   try {
     const { countryName, countryCode, activeEvents } = req.body ?? {};
     if (typeof countryName !== 'string' || !countryName.trim()) {
@@ -2292,7 +2495,7 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     app.use(express.static(path.resolve(__dirname, 'dist')));
-    app.get('*', (_req, res) => {
+    app.get('*', staticSpaLimiter, (_req, res) => {
       res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
     });
   }

@@ -77,12 +77,87 @@ export function parseTickerInputList(raw?: string | string[]): string[] {
   return unique;
 }
 
+export const ALLOWED_NEWS_HOST_SUFFIXES: readonly string[] = [
+  'yahoo.com',
+  'cnbc.com',
+  'cnbc.co.uk',
+  'ft.com',
+  'wsj.com',
+  'dowjones.io',
+  'reuters.com',
+  'bloomberg.com',
+  'marketwatch.com',
+  'barrons.com',
+  'seekingalpha.com',
+  'benzinga.com',
+  'nytimes.com',
+  'economist.com',
+  'apnews.com',
+  'bbc.com',
+  'bbc.co.uk',
+  'theguardian.com',
+  'businessinsider.com',
+  'forbes.com',
+  'investopedia.com',
+  'fool.com',
+  'nasdaq.com',
+  'nyse.com',
+  'sec.gov',
+  'federalreserve.gov',
+  'finnhub.io',
+];
+
+function normalizeHostname(rawHost: string): string {
+  let host = rawHost.trim().toLowerCase();
+  if (host.startsWith('[') && host.endsWith(']')) {
+    host = host.slice(1, -1);
+  }
+  while (host.endsWith('.')) {
+    host = host.slice(0, -1);
+  }
+  return host;
+}
+
+/**
+ * Checks whether a hostname strictly matches an allowlisted trusted financial/news domain.
+ */
+export function isAllowedFinancialHost(rawHost: string): boolean {
+  const host = normalizeHostname(rawHost);
+  if (!host || host.includes('..') || host.includes('%')) return false;
+  return ALLOWED_NEWS_HOST_SUFFIXES.some(
+    (suffix) => host === suffix || host.endsWith(`.${suffix}`)
+  );
+}
+
+function isBlockedIpv4Octets(a: number, b: number): boolean {
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+  if (a === 127) return true; // 127.0.0.0/8 loopback
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local & cloud metadata
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a >= 224) return true; // Multicast & reserved
+  return false;
+}
+
+function parseMappedIpv4Hex(tail: string): [number, number] | null {
+  const hexParts = tail.split(':');
+  if (hexParts.length !== 2) return null;
+  if (!/^[0-9a-f]{1,4}$/i.test(hexParts[0]) || !/^[0-9a-f]{1,4}$/i.test(hexParts[1])) {
+    return null;
+  }
+  const hi = Number.parseInt(hexParts[0], 16);
+  return [(hi >> 8) & 0xff, hi & 0xff];
+}
+
 function parseIpv4Octets(ip: string): number[] | null {
   const parts = ip.split('.');
   if (parts.length !== 4) return null;
   const octets: number[] = [];
   for (const part of parts) {
-    if (!/^\d{1,3}$/.test(part)) return null;
+    // Reject leading zeros (octal ambiguity) and non-digit parts
+    if (!part || part.length > 3 || !/^(?:0|[1-9]\d{0,2})$/.test(part)) return null;
     const n = Number(part);
     if (!Number.isInteger(n) || n < 0 || n > 255) return null;
     octets.push(n);
@@ -91,15 +166,10 @@ function parseIpv4Octets(ip: string): number[] | null {
 }
 
 /**
- * Blocks loopback, private, link-local, metadata, and internal hostnames/IPs to guard outbound URL fetches.
+ * Blocks loopback, private, link-local, metadata, alternate-encoding IPs, and internal hostnames.
  */
 export function isBlockedPrivateHostOrIp(rawHost: string): boolean {
-  const host = rawHost
-    .trim()
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .replace(/\.+$/, '');
-
+  const host = normalizeHostname(rawHost);
   if (!host) return true;
 
   if (
@@ -117,27 +187,34 @@ export function isBlockedPrivateHostOrIp(rawHost: string): boolean {
   // Strip IPv6 zone ID if present (e.g., fe80::1%eth0)
   const zoneClean = host.split('%')[0];
 
+  // Block single-integer / hex / octal shorthand IPv4 encodings (e.g., 2130706433, 0x7f000001, 0177.0.0.1)
+  if (/^\d+$/.test(zoneClean) || /^0x[0-9a-f]+$/i.test(zoneClean)) {
+    return true;
+  }
+
   // IPv4 literal check
   const ipv4 = parseIpv4Octets(zoneClean);
   if (ipv4) {
-    const [a, b] = ipv4;
-    if (a === 0) return true; // 0.0.0.0/8
-    if (a === 10) return true; // 10.0.0.0/8
-    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
-    if (a === 127) return true; // 127.0.0.0/8 loopback
-    if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local & cloud metadata
-    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
-    if (a === 192 && b === 168) return true; // 192.168.0.0/16
-    if (a >= 224) return true; // Multicast & reserved
-    return false;
+    return isBlockedIpv4Octets(ipv4[0], ipv4[1]);
+  }
+  if (/^[\d.]+$/.test(zoneClean)) {
+    return true;
   }
 
-  // IPv6 literal checks
+  // IPv6 literal checks (non-recursive)
   if (zoneClean.includes(':')) {
     if (zoneClean === '::' || zoneClean === '::1') return true;
     if (zoneClean.startsWith('::ffff:')) {
-      const mappedV4 = zoneClean.slice('::ffff:'.length);
-      return isBlockedPrivateHostOrIp(mappedV4);
+      const mapped = zoneClean.slice('::ffff:'.length);
+      const dotted = parseIpv4Octets(mapped);
+      if (dotted) {
+        return isBlockedIpv4Octets(dotted[0], dotted[1]);
+      }
+      const hexPair = parseMappedIpv4Hex(mapped);
+      if (hexPair) {
+        return isBlockedIpv4Octets(hexPair[0], hexPair[1]);
+      }
+      return true;
     }
     const firstHextet = zoneClean.split(':')[0];
     if (firstHextet) {
@@ -155,14 +232,15 @@ export function isBlockedPrivateHostOrIp(rawHost: string): boolean {
 }
 
 /**
- * Validates that a user-supplied URL uses http: or https: and does not target local/private infrastructure.
+ * Validates that a user-supplied URL uses http: or https:, uses a standard port,
+ * does not target local/private infrastructure, and matches the trusted financial/news domain allowlist.
  */
 export function validatePublicHttpUrl(
   rawUrl: string
 ): { ok: true; url: URL } | { ok: false; error: string } {
   const cleaned = typeof rawUrl === 'string' ? rawUrl.trim() : '';
-  if (!cleaned) {
-    return { ok: false, error: 'Article URL is required.' };
+  if (!cleaned || cleaned.length > 2048) {
+    return { ok: false, error: 'A valid article URL (max 2048 chars) is required.' };
   }
 
   let parsed: URL;
@@ -180,29 +258,204 @@ export function validatePublicHttpUrl(
     return { ok: false, error: 'URLs containing embedded credentials are not permitted.' };
   }
 
+  if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
+    return { ok: false, error: 'Only standard HTTP/HTTPS ports (80, 443) are allowed.' };
+  }
+
   if (isBlockedPrivateHostOrIp(parsed.hostname)) {
     return { ok: false, error: 'Private, loopback, or internal network URLs cannot be fetched.' };
+  }
+
+  if (!isAllowedFinancialHost(parsed.hostname)) {
+    return {
+      ok: false,
+      error: 'URL domain is not in the trusted financial news allowlist.',
+    };
   }
 
   return { ok: true, url: parsed };
 }
 
-function extractMetaTagContent(html: string, attrName: 'property' | 'name', attrValue: string): string {
-  const escaped = attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const patternA = new RegExp(
-    `<meta[^>]*\\b${attrName}=["']${escaped}["'][^>]*\\bcontent=["']([^"']*)["'][^>]*>`,
-    'i'
-  );
-  const patternB = new RegExp(
-    `<meta[^>]*\\bcontent=["']([^"']*)["'][^>]*\\b${attrName}=["']${escaped}["'][^>]*>`,
-    'i'
-  );
-  const match = html.match(patternA) || html.match(patternB);
-  return match ? stripHtmlToPlainText(match[1]) : '';
+const SKIP_HTML_ELEMENTS = new Set(['script', 'style', 'noscript', 'svg', 'iframe', 'textarea', 'option']);
+
+/**
+ * Strictly O(n) single-pass removal of non-text HTML container elements without regexes.
+ */
+function stripNonTextElementsLinear(html: string): string {
+  const lower = html.toLowerCase();
+  const out: string[] = [];
+  let i = 0;
+  const len = html.length;
+
+  while (i < len) {
+    const openIdx = lower.indexOf('<', i);
+    if (openIdx === -1) {
+      out.push(html.slice(i));
+      break;
+    }
+    if (openIdx > i) {
+      out.push(html.slice(i, openIdx));
+    }
+    const nextIdx = openIdx + 1;
+    let tagEnd = nextIdx;
+    while (tagEnd < len) {
+      const ch = lower.charCodeAt(tagEnd);
+      const isAlphaNum = (ch >= 97 && ch <= 122) || (ch >= 48 && ch <= 57);
+      if (!isAlphaNum) break;
+      tagEnd++;
+    }
+    const tagName = lower.slice(nextIdx, tagEnd);
+    const gtIdx = lower.indexOf('>', tagEnd);
+    if (gtIdx === -1) {
+      break;
+    }
+    if (SKIP_HTML_ELEMENTS.has(tagName) && lower[gtIdx - 1] !== '/') {
+      const closeMarker = `</${tagName}`;
+      const closeIdx = lower.indexOf(closeMarker, gtIdx + 1);
+      if (closeIdx === -1) {
+        break;
+      }
+      const closeGt = lower.indexOf('>', closeIdx + closeMarker.length);
+      i = closeGt === -1 ? len : closeGt + 1;
+      out.push(' ');
+      continue;
+    }
+    out.push(html.slice(openIdx, gtIdx + 1));
+    i = gtIdx + 1;
+  }
+
+  return out.join('');
 }
 
 /**
- * Safely extracts plain-text headline, summary, and site name from raw HTML without keeping markup.
+ * Linear O(n) HTML attribute parser for individual <meta ...> tags.
+ */
+function readTagAttributes(tagInner: string): Map<string, string> {
+  const attrs = new Map<string, string>();
+  const len = tagInner.length;
+  let i = 0;
+
+  while (i < len) {
+    while (i < len && tagInner.charCodeAt(i) <= 32) i++;
+    if (i >= len || tagInner[i] === '/') break;
+    const nameStart = i;
+    while (i < len) {
+      const ch = tagInner.charCodeAt(i);
+      if (ch <= 32 || ch === 61 || ch === 47 || ch === 62) break;
+      i++;
+    }
+    const name = tagInner.slice(nameStart, i).toLowerCase();
+    while (i < len && tagInner.charCodeAt(i) <= 32) i++;
+    if (tagInner[i] !== '=') {
+      if (name) attrs.set(name, '');
+      continue;
+    }
+    i++; // skip '='
+    while (i < len && tagInner.charCodeAt(i) <= 32) i++;
+    let value = '';
+    if (tagInner[i] === '"' || tagInner[i] === "'") {
+      const quote = tagInner[i++];
+      const endQuote = tagInner.indexOf(quote, i);
+      if (endQuote === -1) {
+        value = tagInner.slice(i);
+        i = len;
+      } else {
+        value = tagInner.slice(i, endQuote);
+        i = endQuote + 1;
+      }
+    } else {
+      const valStart = i;
+      while (i < len && tagInner.charCodeAt(i) > 32 && tagInner[i] !== '>') i++;
+      value = tagInner.slice(valStart, i);
+    }
+    if (name && !attrs.has(name)) {
+      attrs.set(name, value);
+    }
+  }
+
+  return attrs;
+}
+
+/**
+ * Linear O(n) single-pass scanner extracting <meta> tags, <title>, and first few <p> blocks.
+ */
+function scanHtmlMetadataLinear(html: string): {
+  metaMap: Map<string, string>;
+  titleText: string;
+  paragraphs: string[];
+} {
+  const metaMap = new Map<string, string>();
+  let titleText = '';
+  const paragraphs: string[] = [];
+
+  const lower = html.toLowerCase();
+  const len = html.length;
+  let i = 0;
+
+  while (i < len) {
+    const openIdx = lower.indexOf('<', i);
+    if (openIdx === -1) break;
+    const gtIdx = lower.indexOf('>', openIdx + 1);
+    if (gtIdx === -1) break;
+
+    const tagContent = html.slice(openIdx + 1, gtIdx);
+    const tagLower = lower.slice(openIdx + 1, gtIdx);
+
+    if (tagLower.startsWith('meta') && (tagLower.length === 4 || tagLower.charCodeAt(4) <= 32)) {
+      const attrs = readTagAttributes(tagContent.slice(4));
+      const prop = attrs.get('property')?.toLowerCase();
+      const name = attrs.get('name')?.toLowerCase();
+      const content = attrs.get('content');
+      if (content !== undefined) {
+        const clean = stripHtmlToPlainText(content);
+        if (clean) {
+          if (prop && !metaMap.has(`property:${prop}`)) metaMap.set(`property:${prop}`, clean);
+          if (name && !metaMap.has(`name:${name}`)) metaMap.set(`name:${name}`, clean);
+        }
+      }
+      i = gtIdx + 1;
+      continue;
+    }
+
+    if (
+      !titleText &&
+      tagLower.startsWith('title') &&
+      (tagLower.length === 5 || tagLower.charCodeAt(5) <= 32)
+    ) {
+      const closeIdx = lower.indexOf('</title', gtIdx + 1);
+      if (closeIdx !== -1) {
+        titleText = stripHtmlToPlainText(html.slice(gtIdx + 1, closeIdx));
+        const closeGt = lower.indexOf('>', closeIdx);
+        i = closeGt === -1 ? len : closeGt + 1;
+        continue;
+      }
+    }
+
+    if (
+      paragraphs.length < 6 &&
+      tagLower.startsWith('p') &&
+      (tagLower.length === 1 || tagLower.charCodeAt(1) <= 32)
+    ) {
+      const closeIdx = lower.indexOf('</p', gtIdx + 1);
+      if (closeIdx !== -1) {
+        const pText = stripHtmlToPlainText(html.slice(gtIdx + 1, closeIdx));
+        if (pText.length >= 45 && !/^cookie|subscribe|sign in|all rights reserved/i.test(pText)) {
+          paragraphs.push(pText);
+        }
+        const closeGt = lower.indexOf('>', closeIdx);
+        i = closeGt === -1 ? len : closeGt + 1;
+        continue;
+      }
+    }
+
+    i = gtIdx + 1;
+  }
+
+  return { metaMap, titleText, paragraphs: paragraphs.slice(0, 3) };
+}
+
+/**
+ * Safely extracts plain-text headline, summary, and site name from raw HTML using linear parsing (no regex HTML filters).
  */
 export function extractArticleMetadataFromHtml(
   rawHtml: string,
@@ -212,28 +465,19 @@ export function extractArticleMetadataFromHtml(
     return { title: '', summary: '', siteName: '' };
   }
 
-  const sanitizedHtml = rawHtml
-    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, ' ')
-    .replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ');
+  const boundedHtml = rawHtml.length > 512 * 1024 ? rawHtml.slice(0, 512 * 1024) : rawHtml;
+  const cleanedHtml = stripNonTextElementsLinear(boundedHtml);
+  const { metaMap, titleText, paragraphs } = scanHtmlMetadataLinear(cleanedHtml);
 
-  const ogTitle = extractMetaTagContent(sanitizedHtml, 'property', 'og:title');
-  const twitterTitle = extractMetaTagContent(sanitizedHtml, 'name', 'twitter:title');
-  const titleMatch = sanitizedHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const docTitle = titleMatch ? stripHtmlToPlainText(titleMatch[1]) : '';
-  const title = (ogTitle || twitterTitle || docTitle).slice(0, 260).trim();
+  const ogTitle = metaMap.get('property:og:title') ?? '';
+  const twitterTitle = metaMap.get('name:twitter:title') ?? '';
+  const title = (ogTitle || twitterTitle || titleText).slice(0, 260).trim();
 
-  const ogDesc = extractMetaTagContent(sanitizedHtml, 'property', 'og:description');
-  const metaDesc = extractMetaTagContent(sanitizedHtml, 'name', 'description');
-  const twitterDesc = extractMetaTagContent(sanitizedHtml, 'name', 'twitter:description');
+  const ogDesc = metaMap.get('property:og:description') ?? '';
+  const metaDesc = metaMap.get('name:description') ?? '';
+  const twitterDesc = metaMap.get('name:twitter:description') ?? '';
 
-  const paragraphMatches = Array.from(sanitizedHtml.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi))
-    .map((m) => stripHtmlToPlainText(m[1]))
-    .filter((p) => p.length >= 45 && !/^cookie|subscribe|sign in|all rights reserved/i.test(p))
-    .slice(0, 3);
-
-  const paragraphExcerpt = paragraphMatches.join(' ').trim();
+  const paragraphExcerpt = paragraphs.join(' ').trim();
   const baseDesc = (ogDesc || twitterDesc || metaDesc).trim();
   const summary = (
     baseDesc && paragraphExcerpt && !paragraphExcerpt.includes(baseDesc)
@@ -243,7 +487,7 @@ export function extractArticleMetadataFromHtml(
     .slice(0, 900)
     .trim();
 
-  const siteNameMeta = extractMetaTagContent(sanitizedHtml, 'property', 'og:site_name');
+  const siteNameMeta = metaMap.get('property:og:site_name') ?? '';
   let hostFallback = '';
   try {
     hostFallback = new URL(sourceUrl).hostname.replace(/^www\./i, '');
