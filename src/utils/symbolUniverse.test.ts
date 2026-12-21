@@ -5,10 +5,15 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MARKET_UNIVERSE, MARKET_UNIVERSE_BY_SYMBOL } from '../data/marketUniverse.ts';
+import {
+  CANONICAL_SECTORS,
+  MARKET_UNIVERSE,
+  MARKET_UNIVERSE_BY_SYMBOL,
+} from '../data/marketUniverse.ts';
 import {
   buildQuoteBatchPlan,
   computeUniverseCounts,
+  computeUniverseSectorCounts,
   deriveAlgoSignalFromFeatures,
   filterSymbolUniverse,
   normalizeTickerInput,
@@ -62,6 +67,38 @@ test('filterSymbolUniverse filters accurately by S&P 500, NASDAQ, NYSE and ranks
 
   const exactCost = filterSymbolUniverse(MARKET_UNIVERSE, { filter: 'ALL', query: 'COST <GO>' });
   assert.equal(exactCost[0]?.symbol, 'COST');
+
+  // Explicit canonical sector assignment on every symbol in MARKET_UNIVERSE
+  const validSectors = new Set<string>(CANONICAL_SECTORS);
+  for (const entry of MARKET_UNIVERSE) {
+    assert.ok(
+      validSectors.has(entry.sector),
+      `Symbol ${entry.symbol} has non-canonical sector: ${entry.sector}`
+    );
+  }
+  const sectorCounts = computeUniverseSectorCounts(MARKET_UNIVERSE, 'ALL');
+  assert.equal(
+    Object.values(sectorCounts).reduce((a, b) => a + b, 0),
+    MARKET_UNIVERSE.length
+  );
+  for (const s of CANONICAL_SECTORS) {
+    assert.ok((sectorCounts[s] ?? 0) > 0, `Expected non-empty sector bucket: ${s}`);
+  }
+
+  // Search and filter directly against explicit sector field
+  const healthOnly = filterSymbolUniverse(MARKET_UNIVERSE, {
+    filter: 'ALL',
+    sector: 'Healthcare',
+  });
+  assert.ok(healthOnly.some((item) => item.symbol === 'LLY'));
+  assert.ok(healthOnly.every((item) => item.sector === 'Healthcare'));
+
+  const autoSearch = filterSymbolUniverse(MARKET_UNIVERSE, {
+    filter: 'ALL',
+    query: 'Automobiles & EVs',
+  });
+  assert.ok(autoSearch.some((item) => item.symbol === 'TSLA'));
+  assert.ok(autoSearch.some((item) => item.symbol === '7203'));
 });
 
 test('paginateSymbols handles bounds and slices cleanly', () => {

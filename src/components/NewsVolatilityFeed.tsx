@@ -24,12 +24,19 @@ import {
   Activity,
   FilePlus2,
   Trash2,
+  Lock,
 } from 'lucide-react';
 import { NewsItem, TradeAction, MarketImpact } from '../utils/volatilityEngine';
 import {
   sanitizeExternalNewsUrl,
   isDisplayableFeedItem,
   isManualNewsItem,
+  getFeedProviderShortLabel,
+  getFeedProviderActionLabel,
+  balanceNewsBySector,
+  VerifiedFeedProvider,
+  FeedSyncSourceStatus,
+  NewsFeedProvider,
 } from '../utils/yahooRss';
 import { ManualNewsInjectRequest } from '../utils/manualNews';
 import { InjectNewsModal, ManualInjectSubmitResult } from './InjectNewsModal';
@@ -41,11 +48,14 @@ export interface YahooFeedStatus {
   statusMessage: string | null;
   lastSync: string | null;
   feedUrl?: string;
+  countsByProvider?: Partial<Record<VerifiedFeedProvider, number>>;
+  feedStatuses?: FeedSyncSourceStatus[];
 }
 
 interface NewsVolatilityFeedProps {
   newsList: NewsItem[];
   onSelectStock: (symbol: string) => void;
+  onOpenChart?: (symbol: string) => void;
   selectedCountryFilter?: string | null;
   onClearCountryFilter?: () => void;
   onRefreshAll?: () => void;
@@ -64,6 +74,7 @@ export type SortMode = 'volatility' | 'impact' | 'latest' | 'buy' | 'short';
 export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
   newsList,
   onSelectStock,
+  onOpenChart,
   selectedCountryFilter,
   onClearCountryFilter,
   onRefreshAll,
@@ -78,6 +89,7 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
 }) => {
   const [sortMode, setSortMode] = useState<SortMode>('volatility');
   const [selectedSector, setSelectedSector] = useState<string>('ALL');
+  const [selectedSource, setSelectedSource] = useState<'ALL' | NewsFeedProvider>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedNewsId, setExpandedNewsId] = useState<string | null>(null);
   const [isInjectModalOpen, setIsInjectModalOpen] = useState<boolean>(false);
@@ -116,6 +128,10 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
       result = result.filter((n) => n.primarySector === selectedSector);
     }
 
+    if (selectedSource !== 'ALL') {
+      result = result.filter((n) => (n.feedProvider ?? 'YAHOO_FINANCE_RSS') === selectedSource);
+    }
+
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       result = result.filter(
@@ -123,6 +139,7 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
           n.headline.toLowerCase().includes(q) ||
           n.summary.toLowerCase().includes(q) ||
           n.primarySector.toLowerCase().includes(q) ||
+          n.source.toLowerCase().includes(q) ||
           n.targetSymbol.toLowerCase().includes(q) ||
           n.affectedTickers.some(
             (t) => t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q)
@@ -131,13 +148,17 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
     }
 
     if (sortMode === 'volatility') {
-      result.sort(
-        (a, b) =>
-          (b.trendAnalysis?.volatilityScore ?? b.volatilityScore) -
-          (a.trendAnalysis?.volatilityScore ?? a.volatilityScore)
-      );
+      result = balanceNewsBySector(result, {
+        topN: 10,
+        maxPerSectorInTop: 2,
+        scoreFn: (item) => item.trendAnalysis?.volatilityScore ?? item.volatilityScore,
+      });
     } else if (sortMode === 'impact') {
-      result.sort((a, b) => b.impactScore - a.impactScore);
+      result = balanceNewsBySector(result, {
+        topN: 10,
+        maxPerSectorInTop: 2,
+        scoreFn: (item) => item.impactScore,
+      });
     } else if (sortMode === 'latest') {
       result.sort((a, b) => a.minutesAgo - b.minutesAgo);
     } else if (sortMode === 'buy') {
@@ -149,7 +170,44 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
     }
 
     return result;
-  }, [feedNews, sortMode, selectedSector, searchQuery, selectedCountryFilter]);
+  }, [feedNews, sortMode, selectedSector, selectedSource, searchQuery, selectedCountryFilter]);
+
+  const providerCounts = useMemo(() => {
+    const counts: Record<VerifiedFeedProvider, number> = {
+      YAHOO_FINANCE_RSS: 0,
+      CNBC_RSS: 0,
+      FT_RSS: 0,
+      WSJ_RSS: 0,
+    };
+    for (const item of feedNews) {
+      const p = item.feedProvider;
+      if (p && p !== 'MANUAL_INJECTION') {
+        counts[p] = (counts[p] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [feedNews]);
+
+  const failedFeedCount = useMemo(() => {
+    if (!yahooStatus?.feedStatuses) return 0;
+    return yahooStatus.feedStatuses.filter((f) => !f.ok).length;
+  }, [yahooStatus?.feedStatuses]);
+
+  const getProviderBadgeClass = (provider?: NewsFeedProvider): string => {
+    switch (provider) {
+      case 'CNBC_RSS':
+        return 'bg-[#0ea5e9]/15 text-[#38bdf8] border-[#0ea5e9]/45';
+      case 'FT_RSS':
+        return 'bg-[#fcd5b5]/15 text-[#f4c095] border-[#f4c095]/45';
+      case 'WSJ_RSS':
+        return 'bg-[#e2e8f0]/15 text-[#e2e8f0] border-[#94a3b8]/45';
+      case 'MANUAL_INJECTION':
+        return 'bg-[#ff9900]/20 text-[#ffb000] border-[#ff9900]/60';
+      case 'YAHOO_FINANCE_RSS':
+      default:
+        return 'bg-[#8b5cf6]/15 text-[#c4b5fd] border-[#8b5cf6]/45';
+    }
+  };
 
   const handleRefreshWireClick = onRefreshWireOnly ?? onRefreshAll;
 
@@ -257,14 +315,19 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
                 Algorithmic Volatility &amp; News Intelligence
               </h2>
               <span className="text-[10px] px-1.5 py-0.5 rounded-[2px] bg-[#14181f] border border-[#262c36] text-[#38bdf8] font-semibold whitespace-nowrap">
-                YAHOO FINANCE RSS ONLY
+                VERIFIED RSS · BALANCED
               </span>
+              {(sortMode === 'volatility' || sortMode === 'impact') && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-[2px] bg-[#14181f] border border-[#262c36] text-[#22c55e] font-mono font-semibold whitespace-nowrap">
+                  MAX 2/SECTOR TOP 10
+                </span>
+              )}
               <span className="text-[10px] px-1.5 py-0.5 rounded-[2px] bg-[#14181f] border border-[#262c36] text-[#ffb000] font-mono tabular-nums font-semibold whitespace-nowrap">
                 {feedNews.length} STORIES{manualCount > 0 ? ` (${manualCount} INJECTED)` : ''}
               </span>
             </div>
             <p className="text-[11px] text-gray-400">
-              Live Yahoo Finance RSS &amp; custom injected wires ranked by predicted volatility with time-series trend alignment &amp; source links
+              Verified Yahoo Finance, CNBC, Financial Times &amp; WSJ RSS feeds balanced across sectors (paywalled items show headline, snippet &amp; direct link)
             </p>
           </div>
         </div>
@@ -288,7 +351,7 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
               onClick={handleRefreshWireClick}
               disabled={isBusy}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-[#ff9900] hover:bg-[#ffb000] text-black font-bold text-[11px] transition-colors shrink-0 cursor-pointer whitespace-nowrap disabled:opacity-60"
-              title="Poll GET /api/news/yahoo for latest Yahoo Finance stories"
+              title="Poll GET /api/news/feeds for latest verified Yahoo Finance, CNBC, FT, and WSJ stories"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isBusy ? 'animate-spin' : ''}`} />
               <span>REFRESH WIRE</span>
@@ -355,7 +418,37 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+          <div className="flex items-center gap-1 bg-[#000000] border border-[#262c36] rounded-[2px] px-2 py-1">
+            <select
+              aria-label="Filter news by source"
+              value={selectedSource}
+              onChange={(e) => setSelectedSource(e.target.value as 'ALL' | NewsFeedProvider)}
+              className="bg-transparent text-gray-200 text-[11px] outline-none cursor-pointer"
+            >
+              <option value="ALL" className="bg-[#0f1216] text-gray-200">
+                ALL SOURCES
+              </option>
+              <option value="YAHOO_FINANCE_RSS" className="bg-[#0f1216] text-gray-200">
+                YAHOO ({providerCounts.YAHOO_FINANCE_RSS})
+              </option>
+              <option value="CNBC_RSS" className="bg-[#0f1216] text-gray-200">
+                CNBC ({providerCounts.CNBC_RSS})
+              </option>
+              <option value="FT_RSS" className="bg-[#0f1216] text-gray-200">
+                FT ({providerCounts.FT_RSS})
+              </option>
+              <option value="WSJ_RSS" className="bg-[#0f1216] text-gray-200">
+                WSJ ({providerCounts.WSJ_RSS})
+              </option>
+              {manualCount > 0 && (
+                <option value="MANUAL_INJECTION" className="bg-[#0f1216] text-gray-200">
+                  INJECTED ({manualCount})
+                </option>
+              )}
+            </select>
+          </div>
+
           <div className="flex items-center gap-1 bg-[#000000] border border-[#262c36] rounded-[2px] px-2 py-1">
             <Filter className="w-3 h-3 text-[#4ea8de]" />
             <select
@@ -410,15 +503,30 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
               {yahooStatus.error
                 ? yahooStatus.error
                 : yahooStatus.loading
-                ? 'Polling Yahoo Finance RSS (/api/news/yahoo)...'
+                ? 'Polling verified RSS feeds (Yahoo Finance, CNBC, FT, WSJ)...'
                 : yahooStatus.statusMessage}
             </span>
           </div>
-          {yahooStatus.lastSync && (
-            <span className="text-[10px] font-mono tabular-nums text-gray-400 shrink-0">
-              SYNCED: {yahooStatus.lastSync}
+          <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] tabular-nums">
+            <span className="hidden md:inline text-gray-400">
+              YAHOO: {providerCounts.YAHOO_FINANCE_RSS} · CNBC: {providerCounts.CNBC_RSS} · FT:{' '}
+              {providerCounts.FT_RSS} · WSJ: {providerCounts.WSJ_RSS}
             </span>
-          )}
+            {failedFeedCount > 0 && (
+              <span
+                className="text-[#facc15] font-semibold"
+                title={yahooStatus.feedStatuses
+                  ?.filter((f) => !f.ok)
+                  .map((f) => `${f.label}: ${f.error || 'unavailable'}`)
+                  .join(' | ')}
+              >
+                {failedFeedCount} FEED{failedFeedCount === 1 ? '' : 'S'} DEGRADED
+              </span>
+            )}
+            {yahooStatus.lastSync && (
+              <span className="text-gray-400">SYNCED: {yahooStatus.lastSync}</span>
+            )}
+          </div>
         </div>
       )}
 
@@ -489,7 +597,7 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
           <div className="p-8 text-center text-gray-400 text-xs space-y-2">
             {yahooStatus?.loading ? (
               <p className="text-[#ffb000] font-semibold">
-                Loading live Yahoo Finance RSS headlines...
+                Loading verified RSS headlines (Yahoo Finance, CNBC, FT, WSJ)...
               </p>
             ) : yahooStatus?.error && feedNews.length === 0 ? (
               <p className="text-[#ff3b30] font-semibold">{yahooStatus.error}</p>
@@ -524,9 +632,20 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
                     <span className="text-[10px] font-mono font-bold text-[#ffb000] bg-[#ff9900]/10 px-1.5 py-0.5 rounded-[2px] border border-[#ff9900]/30 tabular-nums">
                       RANK #{idx + 1}
                     </span>
-                    {isManual && (
-                      <span className="px-1.5 py-0.5 rounded-[2px] bg-[#ff9900]/20 text-[#ffb000] border border-[#ff9900]/60 font-bold text-[9px] tracking-wider">
-                        INJECTED
+                    <span
+                      className={`px-1.5 py-0.5 rounded-[2px] border font-mono font-bold text-[9px] tracking-wider ${getProviderBadgeClass(
+                        item.feedProvider
+                      )}`}
+                    >
+                      {getFeedProviderShortLabel(item.feedProvider)}
+                    </span>
+                    {item.isPaywalled && (
+                      <span
+                        className="px-1.5 py-0.5 rounded-[2px] bg-[#facc15]/10 text-[#facc15] border border-[#facc15]/40 font-mono font-bold text-[9px] inline-flex items-center gap-0.5"
+                        title="Subscription required for full article — showing verified RSS headline and snippet only"
+                      >
+                        <Lock className="w-2.5 h-2.5" />
+                        SUBSCRIPTION
                       </span>
                     )}
                     <span className="text-gray-300 font-semibold text-[11px]">{item.source}</span>
@@ -670,7 +789,7 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
                           className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] bg-[#38bdf8]/10 hover:bg-[#38bdf8]/20 text-[#38bdf8] hover:text-[#ffb000] border border-[#38bdf8]/40 hover:border-[#ff9900] text-[10px] font-bold transition-colors"
                         >
                           <ExternalLink className="w-3 h-3 shrink-0" />
-                          <span>{isManual ? 'OPEN ARTICLE SOURCE' : 'OPEN ON YAHOO FINANCE'}</span>
+                          <span>{getFeedProviderActionLabel(item)}</span>
                         </a>
                       ) : (
                         <span
@@ -695,14 +814,19 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
                       {getActionBadge(item.primaryAction)}
                     </div>
                     {primaryAffected && primaryQuote && (
-                      <div className="text-[11px] font-mono flex items-center gap-1 text-gray-300">
-                        <span className="text-gray-500">TARGET:</span>
-                        <button
-                          onClick={() => onSelectStock(primaryAffected.symbol)}
-                          className="font-bold text-[#ffb000] hover:underline cursor-pointer"
-                        >
+                      <button
+                        type="button"
+                        data-testid={`signal-target-${primaryAffected.symbol}`}
+                        onClick={() => (onOpenChart ?? onSelectStock)(primaryAffected.symbol)}
+                        title={`Open ${primaryAffected.symbol} in STK CHARTS <GO>`}
+                        className="text-[11px] font-mono inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[2px] border border-transparent hover:border-[#ff9900]/60 hover:bg-[#ff9900]/10 text-gray-300 hover:text-[#ffb000] transition-colors cursor-pointer group/target"
+                      >
+                        <span className="text-gray-500 group-hover/target:text-[#ffb000]/80 transition-colors">
+                          TARGET:
+                        </span>
+                        <span className="font-bold text-[#ffb000] underline decoration-[#ffb000]/40 underline-offset-2 group-hover/target:decoration-[#ffb000]">
                           {primaryAffected.symbol}
-                        </button>
+                        </span>
                         <span
                           className={`font-bold ${
                             !primaryQuote.hasReal
@@ -714,7 +838,7 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
                         >
                           ({primaryQuote.deltaLabel})
                         </span>
-                      </div>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -902,6 +1026,7 @@ export const NewsVolatilityFeed: React.FC<NewsVolatilityFeedProps> = ({
           onSuccess={(result) => {
             if (result.item) {
               setSelectedSector('ALL');
+              setSelectedSource('ALL');
               setSearchQuery('');
               setExpandedNewsId(result.item.id);
               setInjectFeedbackBanner(

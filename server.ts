@@ -22,8 +22,15 @@ import {
 import {
   YAHOO_RSS_URL,
   YAHOO_RSS_FEED_CANDIDATES,
+  VERIFIED_RSS_FEEDS,
+  FeedSyncSourceStatus,
+  VerifiedFeedProvider,
+  parseRssXml,
   parseYahooRssXml,
+  buildFeedNewsItems,
   buildYahooNewsItems,
+  mergeAndDeduplicateNews,
+  balanceNewsBySector,
 } from './src/utils/yahooRss.ts';
 import {
   mapToYahooSymbol,
@@ -64,18 +71,27 @@ import {
 } from './src/utils/manualNews.ts';
 import {
   deletePersistedManualArticle,
+  getAllLatestCachedQuotes,
   getCachedFinnhubQuoteSignal,
   getCachedTrendAnalysis,
   getCachedTrendMapForArticles,
   getLatestCachedQuotesBySymbols,
   getPersistedManualArticles,
+  getRecentPersistedVerifiedArticles,
   getRecentPersistedYahooArticles,
+  getTrailing14DayNewsSignals,
+  getTrailing14DayPriceHistory,
   persistFinnhubGeminiSignal,
   persistQuoteSnapshot,
   persistQuoteSnapshotsBatch,
   persistYahooArticles,
   upsertTrendAnalysis,
 } from './src/db/marketRepository.ts';
+import {
+  filterTrailing14Days,
+  FOURTEEN_DAYS_MS,
+  HistoricalPricePoint,
+} from './src/utils/stochasticSignalEngine.ts';
 import {
   cleanEnvValue,
   redactSensitiveTokens,
@@ -492,12 +508,14 @@ app.delete('/api/user/watchlist/:symbol', requireAuth, async (req: AuthRequest, 
 // Search & Paginated Market Universe Endpoint (S&P 500, NASDAQ, NYSE, Global)
 app.get('/api/market/symbols', (req, res) => {
   const universe = typeof req.query.universe === 'string' ? req.query.universe : 'ALL';
+  const sector = typeof req.query.sector === 'string' ? req.query.sector : 'ALL';
   const query = typeof req.query.q === 'string' ? req.query.q : '';
   const requestedPage = Number(req.query.page ?? 1);
   const requestedPageSize = Number(req.query.pageSize ?? 25);
 
   const filtered = filterSymbolUniverse(MARKET_UNIVERSE, {
     filter: universe,
+    sector,
     query,
   });
   const paginated = paginateSymbols(filtered, requestedPage, requestedPageSize);
@@ -718,6 +736,108 @@ app.get('/api/market/quotes', async (req, res) => {
     quotes,
     forex,
   });
+});
+
+// Fast single-query Cloud SQL + in-memory cache hydration across all 561 universe symbols (zero upstream calls)
+app.get('/api/sectors/cached-quotes', async (_req, res) => {
+  try {
+    const dbQuotes = await getAllLatestCachedQuotes(FOURTEEN_DAYS_MS);
+    const merged: Record<string, RealQuoteSnapshot> = { ...dbQuotes };
+
+    // Overlay freshest in-memory cached 1D snapshots
+    for (const entry of candlesMemoryCache.values()) {
+      const q = entry.result.quote;
+      if (!q || !Number.isFinite(q.price) || q.price <= 0) continue;
+      const sym = q.symbol.toUpperCase();
+      const existing = merged[sym];
+      if (!existing || Date.parse(q.fetchedAt) >= Date.parse(existing.fetchedAt)) {
+        merged[sym] = q;
+      }
+    }
+
+    return res.json({
+      ok: true,
+      count: Object.keys(merged).length,
+      fetchedAt: new Date().toISOString(),
+      quotes: merged,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      ok: false,
+      count: 0,
+      quotes: {},
+      error: error instanceof Error ? error.message : 'Failed to read cached sector quotes',
+    });
+  }
+});
+
+// Strictly trailing 14-day news sentiment & historical price points for deterministic stochastic sector modeling
+app.get('/api/sectors/history', async (_req, res) => {
+  const nowMs = Date.now();
+  const cutoffIso = new Date(nowMs - FOURTEEN_DAYS_MS).toISOString();
+
+  try {
+    const [newsSignals, dbPriceHistory] = await Promise.all([
+      getTrailing14DayNewsSignals(500, nowMs),
+      getTrailing14DayPriceHistory(24, nowMs),
+    ]);
+
+    const priceHistoryBySymbol: Record<string, HistoricalPricePoint[]> = { ...dbPriceHistory };
+
+    // Merge real cached candle closes (strictly trailing 14 days) for richer drift/volatility estimates
+    for (const entry of candlesMemoryCache.values()) {
+      const sym = entry.result.symbol.toUpperCase();
+      const candles = Array.isArray(entry.result.candles) ? entry.result.candles : [];
+      if (candles.length === 0) continue;
+
+      const candlePoints: HistoricalPricePoint[] = candles
+        .filter((c) => Number.isFinite(c.close) && c.close > 0 && Number.isFinite(c.timestamp))
+        .map((c) => ({
+          timestampMs: c.timestamp < 1e12 ? c.timestamp * 1000 : c.timestamp,
+          price: Number(c.close.toFixed(4)),
+        }));
+
+      const recentCandlePts = filterTrailing14Days(candlePoints, nowMs);
+      if (recentCandlePts.length === 0) continue;
+
+      const combined = [...(priceHistoryBySymbol[sym] ?? []), ...recentCandlePts].sort(
+        (a, b) => a.timestampMs - b.timestampMs
+      );
+      // Sample evenly down to max 24 points to keep payload tiny and fast
+      if (combined.length > 24) {
+        const stride = (combined.length - 1) / 23;
+        const sampled: HistoricalPricePoint[] = [];
+        for (let i = 0; i < 24; i++) {
+          sampled.push(combined[Math.round(i * stride)]);
+        }
+        priceHistoryBySymbol[sym] = sampled;
+      } else {
+        priceHistoryBySymbol[sym] = combined;
+      }
+    }
+
+    return res.json({
+      ok: true,
+      windowDays: 14,
+      cutoffIso,
+      newsCount: newsSignals.length,
+      priceSymbolCount: Object.keys(priceHistoryBySymbol).length,
+      newsSignals,
+      priceHistoryBySymbol,
+      fetchedAt: new Date(nowMs).toISOString(),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      ok: false,
+      windowDays: 14,
+      cutoffIso,
+      newsCount: 0,
+      priceSymbolCount: 0,
+      newsSignals: [],
+      priceHistoryBySymbol: {},
+      error: error instanceof Error ? error.message : 'Failed to load 14-day sector history',
+    });
+  }
 });
 
 // Live Finnhub Stock Quote Proxy Route (uses fetch() on https://finnhub.io/api/v1/quote)
@@ -1197,6 +1317,217 @@ app.get('/api/news/yahoo', async (_req, res) => {
       source: 'YAHOO_FINANCE_RSS',
       feedUrl: YAHOO_RSS_URL,
       error: error instanceof Error ? error.message : 'Failed to fetch Yahoo Finance RSS feed',
+    });
+  }
+});
+
+// Multi-Source Verified RSS Endpoint (Yahoo Finance, CNBC, Financial Times, Wall Street Journal)
+// Gracefully handles per-feed timeouts/errors without fabricating content or scraping paywalled articles.
+app.get('/api/news/feeds', async (_req, res) => {
+  try {
+    const now = new Date();
+    const settled = await Promise.allSettled(
+      VERIFIED_RSS_FEEDS.map(async (feed) => {
+        const upstreamRes = await fetch(feed.url, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; NewsPulse/5.0)',
+            Accept: 'application/rss+xml, application/xml, text/xml, */*',
+          },
+          signal: AbortSignal.timeout(8_000),
+        });
+
+        if (!upstreamRes.ok) {
+          throw new Error(`HTTP ${upstreamRes.status}`);
+        }
+
+        const xmlText = await upstreamRes.text();
+        if (!xmlText.includes('<item') || !xmlText.includes('<rss')) {
+          throw new Error('Invalid RSS XML response');
+        }
+
+        const entries = parseRssXml(xmlText, {
+          maxEntries: feed.maxEntries,
+          provider: feed.provider,
+          sourceLabel: feed.label,
+          category: feed.category,
+          paywalled: feed.paywalled,
+        });
+        const built = buildFeedNewsItems(entries, now, feed.provider);
+        const pubMap = new Map<string, string>();
+        built.forEach((item, idx) => {
+          const entry = entries[idx];
+          if (entry?.pubDate) pubMap.set(item.id, entry.pubDate);
+        });
+
+        return {
+          feed,
+          items: built,
+          pubMap,
+        };
+      })
+    );
+
+    const feedStatuses: FeedSyncSourceStatus[] = [];
+    const collectedItems: ReturnType<typeof buildFeedNewsItems> = [];
+    const pubDateMap = new Map<string, string>();
+    const countsByProvider: Record<VerifiedFeedProvider, number> = {
+      YAHOO_FINANCE_RSS: 0,
+      CNBC_RSS: 0,
+      FT_RSS: 0,
+      WSJ_RSS: 0,
+    };
+
+    settled.forEach((outcome, idx) => {
+      const feed = VERIFIED_RSS_FEEDS[idx];
+      if (outcome.status === 'fulfilled') {
+        const { items, pubMap } = outcome.value;
+        feedStatuses.push({
+          id: feed.id,
+          provider: feed.provider,
+          label: feed.label,
+          category: feed.category,
+          ok: true,
+          count: items.length,
+          paywalled: feed.paywalled,
+        });
+        collectedItems.push(...items);
+        pubMap.forEach((val, key) => pubDateMap.set(key, val));
+      } else {
+        const errMsg =
+          outcome.reason instanceof Error ? outcome.reason.message : 'Feed request failed';
+        feedStatuses.push({
+          id: feed.id,
+          provider: feed.provider,
+          label: feed.label,
+          category: feed.category,
+          ok: false,
+          count: 0,
+          paywalled: feed.paywalled,
+          error: errMsg,
+        });
+      }
+    });
+
+    const persistedManual = await getPersistedManualArticles(20).catch(() => []);
+    const dedupedItems = mergeAndDeduplicateNews([], collectedItems, 200);
+
+    // If every live upstream feed failed simultaneously, fall back only to verified persisted DB stories
+    if (dedupedItems.length === 0) {
+      const cachedArticles = await getRecentPersistedVerifiedArticles(80).catch(() => []);
+      if (cachedArticles.length > 0 || persistedManual.length > 0) {
+        const allIds = [...cachedArticles, ...persistedManual].map((i) => i.id);
+        const cachedTrends = await getCachedTrendMapForArticles(allIds).catch(
+          () => ({} as Record<string, ArticleTrendAnalysis>)
+        );
+        const hydrateList = (list: typeof cachedArticles) =>
+          list.map((item) => ({
+            ...item,
+            trendAnalysis: cachedTrends[item.id] ?? trendMemoryCache.get(item.id) ?? item.trendAnalysis,
+          }));
+        const balancedCache = balanceNewsBySector(hydrateList(cachedArticles), {
+          topN: 10,
+          maxPerSectorInTop: 2,
+        });
+        for (const item of balancedCache) {
+          if (item.feedProvider && item.feedProvider in countsByProvider) {
+            countsByProvider[item.feedProvider as VerifiedFeedProvider]++;
+          }
+        }
+        return res.json({
+          ok: true,
+          source: 'VERIFIED_MULTI_RSS',
+          fromCache: true,
+          count: balancedCache.length,
+          countsByProvider,
+          feedStatuses,
+          fetchedAt: now.toISOString(),
+          items: balancedCache,
+          manualItems: hydrateList(persistedManual),
+        });
+      }
+
+      return res.status(502).json({
+        ok: false,
+        source: 'VERIFIED_MULTI_RSS',
+        feedStatuses,
+        error: 'All verified RSS feeds failed to respond. Existing feed articles preserved.',
+      });
+    }
+
+    // Balance across all deduped items first so high-impact stories from FT/WSJ compete fairly
+    const balancedAll = balanceNewsBySector(dedupedItems, {
+      topN: 10,
+      maxPerSectorInTop: 2,
+    });
+    const topTen = balancedAll.slice(0, 10);
+    const tailPool = balancedAll.slice(10);
+    const providerOrder: VerifiedFeedProvider[] = [
+      'YAHOO_FINANCE_RSS',
+      'CNBC_RSS',
+      'FT_RSS',
+      'WSJ_RSS',
+    ];
+    const providerBuckets = new Map<VerifiedFeedProvider, typeof tailPool>(
+      providerOrder.map((p) => [p, []])
+    );
+    for (const item of tailPool) {
+      const p = (item.feedProvider as VerifiedFeedProvider) || 'YAHOO_FINANCE_RSS';
+      if (providerBuckets.has(p)) {
+        providerBuckets.get(p)!.push(item);
+      }
+    }
+    const balancedTail: typeof tailPool = [];
+    while (balancedTail.length < 70) {
+      let picked = false;
+      for (const p of providerOrder) {
+        const bucket = providerBuckets.get(p)!;
+        if (bucket.length > 0 && balancedTail.length < 70) {
+          balancedTail.push(bucket.shift()!);
+          picked = true;
+        }
+      }
+      if (!picked) break;
+    }
+    const balancedItems = [...topTen, ...balancedTail];
+    for (const item of balancedItems) {
+      if (item.feedProvider && item.feedProvider in countsByProvider) {
+        countsByProvider[item.feedProvider as VerifiedFeedProvider]++;
+      }
+    }
+
+    await persistYahooArticles(balancedItems, pubDateMap).catch((dbErr) => {
+      console.warn('Multi-RSS article persistence skipped:', dbErr instanceof Error ? dbErr.message : dbErr);
+    });
+
+    const allIds = [...balancedItems, ...persistedManual].map((i) => i.id);
+    const cachedTrends = await getCachedTrendMapForArticles(allIds).catch(
+      () => ({} as Record<string, ArticleTrendAnalysis>)
+    );
+    const hydratedItems = balancedItems.map((item) => {
+      const cached = cachedTrends[item.id] ?? trendMemoryCache.get(item.id);
+      return cached ? { ...item, trendAnalysis: cached } : item;
+    });
+    const hydratedManualItems = persistedManual.map((item) => {
+      const cached = cachedTrends[item.id] ?? trendMemoryCache.get(item.id);
+      return cached ? { ...item, trendAnalysis: cached } : item;
+    });
+
+    return res.json({
+      ok: true,
+      source: 'VERIFIED_MULTI_RSS',
+      count: hydratedItems.length,
+      countsByProvider,
+      feedStatuses,
+      fetchedAt: now.toISOString(),
+      items: hydratedItems,
+      manualItems: hydratedManualItems,
+    });
+  } catch (error) {
+    console.error('Multi-source RSS fetch error:', error);
+    return res.status(502).json({
+      ok: false,
+      source: 'VERIFIED_MULTI_RSS',
+      error: error instanceof Error ? error.message : 'Failed to fetch verified RSS feeds',
     });
   }
 });

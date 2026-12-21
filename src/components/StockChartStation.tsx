@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import { StockTicker, Candle } from '../data/marketData';
 import {
+  CANONICAL_SECTORS,
+  CanonicalSector,
   MARKET_UNIVERSE,
   MarketUniverseFilter,
   UniverseSymbolMeta,
@@ -42,6 +44,7 @@ import {
 } from '../utils/timeSeriesEngine';
 import {
   computeUniverseCounts,
+  computeUniverseSectorCounts,
   deriveAlgoSignalFromFeatures,
   filterSymbolUniverse,
   normalizeTickerInput,
@@ -142,6 +145,7 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
   const [timeframe, setTimeframe] = useState<Timeframe>('1D');
   const [searchFilter, setSearchFilter] = useState('');
   const [activeExchange, setActiveExchange] = useState<MarketUniverseFilter>('ALL');
+  const [activeSector, setActiveSector] = useState<'ALL' | CanonicalSector>('ALL');
   const [watchPage, setWatchPage] = useState<number>(1);
   const WATCH_PAGE_SIZE = 20;
 
@@ -286,22 +290,50 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
     [universeSymbols]
   );
 
+  const universeSectorCounts = useMemo(
+    () => computeUniverseSectorCounts(universeSymbols, activeExchange),
+    [universeSymbols, activeExchange]
+  );
+
   // Filtered & paginated symbol universe for Market Securities Watch
   const filteredUniverse = useMemo(() => {
     return filterSymbolUniverse(universeSymbols, {
       filter: activeExchange,
+      sector: activeSector,
       query: searchFilter,
     });
-  }, [universeSymbols, activeExchange, searchFilter]);
+  }, [universeSymbols, activeExchange, activeSector, searchFilter]);
 
   const paginatedUniverse = useMemo(() => {
     return paginateSymbols(filteredUniverse, watchPage, WATCH_PAGE_SIZE);
   }, [filteredUniverse, watchPage]);
 
-  // Reset to page 1 when search query or universe filter changes
+  // Reset to page 1 when search query, exchange filter, or sector filter changes
   useEffect(() => {
     setWatchPage(1);
-  }, [searchFilter, activeExchange]);
+  }, [searchFilter, activeExchange, activeSector]);
+
+  const getWatchSectorBadgeStyle = (sector: CanonicalSector): { short: string; className: string } => {
+    switch (sector) {
+      case 'Technology & Semiconductors':
+        return { short: 'TECH / SEMI', className: 'text-[#38bdf8] border-[#38bdf8]/35 bg-[#38bdf8]/10' };
+      case 'Energy & Commodities':
+        return { short: 'ENERGY / CMDTY', className: 'text-[#f59e0b] border-[#f59e0b]/35 bg-[#f59e0b]/10' };
+      case 'Automobiles & EVs':
+        return { short: 'AUTOS / EV', className: 'text-[#a78bfa] border-[#a78bfa]/35 bg-[#a78bfa]/10' };
+      case 'Financials & Banking':
+        return { short: 'FINANCIALS', className: 'text-[#22c55e] border-[#22c55e]/35 bg-[#22c55e]/10' };
+      case 'Industrials & Defense':
+        return { short: 'INDUST / DEF', className: 'text-[#fb923c] border-[#fb923c]/35 bg-[#fb923c]/10' };
+      case 'Consumer & Retail':
+        return { short: 'CONSUMER', className: 'text-[#f472b6] border-[#f472b6]/35 bg-[#f472b6]/10' };
+      case 'Healthcare':
+        return { short: 'HEALTHCARE', className: 'text-[#34d399] border-[#34d399]/35 bg-[#34d399]/10' };
+      case 'Global / Macro':
+      default:
+        return { short: 'GLOBAL / MACRO', className: 'text-[#ffb000] border-[#ffb000]/35 bg-[#ffb000]/10' };
+    }
+  };
 
   // Notify parent of visible page symbols so on-demand quote batches fetch only visible rows
   const visibleSymbolKey = useMemo(
@@ -794,7 +826,7 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
             )}
           </form>
 
-          <div className="flex flex-wrap items-center gap-1 pb-1 mb-2 text-[10px]">
+          <div className="flex flex-wrap items-center gap-1 pb-1 mb-1.5 text-[10px]">
             {VALID_UNIVERSE_FILTERS.map((ex) => (
               <button
                 key={ex}
@@ -813,6 +845,35 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                 </span>
               </button>
             ))}
+          </div>
+
+          <div className="mb-2 flex items-center gap-1.5">
+            <select
+              aria-label="Filter market securities by sector"
+              data-testid="watch-sector-filter"
+              value={activeSector}
+              onChange={(e) => setActiveSector(e.target.value as 'ALL' | CanonicalSector)}
+              className="w-full bg-[#000000] border border-[#262c36] focus:border-[#ff9900] rounded-[2px] px-2 py-1 text-[10px] font-mono text-gray-200 outline-none cursor-pointer"
+            >
+              <option value="ALL" className="bg-[#0f1216] text-gray-200">
+                ALL SECTORS ({universeCounts[activeExchange]})
+              </option>
+              {CANONICAL_SECTORS.map((sec) => (
+                <option key={sec} value={sec} className="bg-[#0f1216] text-gray-200">
+                  {sec} ({universeSectorCounts[sec] ?? 0})
+                </option>
+              ))}
+            </select>
+            {activeSector !== 'ALL' && (
+              <button
+                type="button"
+                aria-label="Reset sector filter"
+                onClick={() => setActiveSector('ALL')}
+                className="px-1.5 py-1 rounded-[2px] bg-[#14181f] border border-[#262c36] text-[10px] font-mono text-gray-400 hover:text-white hover:border-[#ff9900] cursor-pointer shrink-0"
+              >
+                CLR
+              </button>
+            )}
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-1 pr-1">
@@ -868,6 +929,19 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                         )}
                       </div>
                       <div className="text-[10px] text-gray-400 truncate">{item.name}</div>
+                      {(() => {
+                        const secStyle = getWatchSectorBadgeStyle(item.sector);
+                        return (
+                          <div className="mt-0.5 flex items-center gap-1">
+                            <span
+                              title={item.subSector ? `${item.sector} (${item.subSector})` : item.sector}
+                              className={`text-[8px] font-mono font-semibold px-1 py-0.2 rounded-[2px] border leading-tight tracking-wide ${secStyle.className}`}
+                            >
+                              {secStyle.short}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     <div className="text-right shrink-0 font-mono">

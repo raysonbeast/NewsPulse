@@ -15,6 +15,7 @@ import { NewsVolatilityFeed, YahooFeedStatus } from './components/NewsVolatility
 import { StockChartStation } from './components/StockChartStation';
 import { WorldGeopoliticalMap } from './components/WorldGeopoliticalMap';
 import { ForexMatrix } from './components/ForexMatrix';
+import { SectorsView } from './components/SectorsView';
 import { AlertCenterModal, UrgentAlert } from './components/AlertCenterModal';
 import {
   INITIAL_STOCKS,
@@ -39,10 +40,17 @@ import {
 import { getUsEquityMarketStatus, UsMarketStatus } from './utils/marketHours';
 import {
   YAHOO_POLL_INTERVAL_MS,
+  FeedSyncSourceStatus,
+  VerifiedFeedProvider,
   filterFeedNewsItems,
   isManualNewsItem,
   mergeAndDeduplicateNews,
 } from './utils/yahooRss';
+import { collectSectorViewSymbols, SectorBucketId } from './utils/sectorGrouping';
+import {
+  HistoricalNewsSignalInput,
+  HistoricalPricePoint,
+} from './utils/stochasticSignalEngine';
 import { ManualNewsInjectRequest } from './utils/manualNews';
 import { ManualInjectSubmitResult } from './components/InjectNewsModal';
 import { safeFetchJson } from './utils/safeFetch';
@@ -62,6 +70,10 @@ interface MarketQuotesApiResponse {
 
 interface YahooRssApiResponse {
   ok: boolean;
+  source?: string;
+  count?: number;
+  countsByProvider?: Partial<Record<VerifiedFeedProvider, number>>;
+  feedStatuses?: FeedSyncSourceStatus[];
   items?: NewsItem[];
   manualItems?: NewsItem[];
   error?: string;
@@ -125,7 +137,7 @@ export default function App() {
   const [yahooStatus, setYahooStatus] = useState<YahooFeedStatus>({
     loading: true,
     error: null,
-    statusMessage: 'Connecting to Yahoo Finance RSS (/api/news/yahoo)...',
+    statusMessage: 'Connecting to verified RSS feeds (/api/news/feeds)...',
     lastSync: null,
   });
   const [selectedStockSymbol, setSelectedStockSymbol] = useState<string>('NVDA');
@@ -174,7 +186,15 @@ export default function App() {
 
   const [extraQuotes, setExtraQuotes] = useState<Record<string, RealQuoteSnapshot>>({});
   const [visibleWatchSymbols, setVisibleWatchSymbols] = useState<string[]>([]);
+  const [sectorBatchProgress, setSectorBatchProgress] = useState<string | null>(null);
+  const [sectorHistoryNews, setSectorHistoryNews] = useState<HistoricalNewsSignalInput[]>([]);
+  const [sectorHistoryPrices, setSectorHistoryPrices] = useState<
+    Record<string, HistoricalPricePoint[]>
+  >({});
+  const [sectorHistoryCutoffIso, setSectorHistoryCutoffIso] = useState<string | null>(null);
+  const sectorHydratedRef = useRef<boolean>(false);
   const extraQuotesRef = useRef<Record<string, RealQuoteSnapshot>>({});
+  const chartStationRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     extraQuotesRef.current = extraQuotes;
@@ -366,6 +386,114 @@ export default function App() {
 
     return () => clearTimeout(timer);
   }, [visibleWatchSymbols, fetchRealMarketQuotes]);
+
+  // Single-query hydration of cached quotes (all 561 symbols) + strictly trailing 14-day history
+  const hydrateSectorsCacheAndHistory = useCallback(async () => {
+    const [cachedRes, historyRes] = await Promise.all([
+      safeFetchJson<{ ok: boolean; quotes?: Record<string, RealQuoteSnapshot> }>(
+        '/api/sectors/cached-quotes'
+      ),
+      safeFetchJson<{
+        ok: boolean;
+        cutoffIso?: string;
+        newsSignals?: HistoricalNewsSignalInput[];
+        priceHistoryBySymbol?: Record<string, HistoricalPricePoint[]>;
+      }>('/api/sectors/history'),
+    ]);
+
+    if (cachedRes.ok && cachedRes.data?.quotes && Object.keys(cachedRes.data.quotes).length > 0) {
+      const incomingQuotes = cachedRes.data.quotes;
+      setExtraQuotes((prev) => {
+        const merged = { ...prev };
+        for (const [sym, snap] of Object.entries(incomingQuotes)) {
+          const upper = sym.toUpperCase();
+          if (!merged[upper] || Date.parse(snap.fetchedAt) >= Date.parse(merged[upper].fetchedAt)) {
+            merged[upper] = snap;
+          }
+        }
+        return merged;
+      });
+      setStocks((prev) => applyRealQuoteSnapshotsToStocks(prev, incomingQuotes).updatedStocks);
+    }
+
+    if (historyRes.ok && historyRes.data?.ok) {
+      if (Array.isArray(historyRes.data.newsSignals)) {
+        setSectorHistoryNews(historyRes.data.newsSignals);
+      }
+      if (historyRes.data.priceHistoryBySymbol) {
+        setSectorHistoryPrices(historyRes.data.priceHistoryBySymbol);
+      }
+      if (historyRes.data.cutoffIso) {
+        setSectorHistoryCutoffIso(historyRes.data.cutoffIso);
+      }
+    }
+  }, []);
+
+  // Batched on-demand live quote fetch for priority Sectors tickers (chunks of <= 24 to respect API rate limits)
+  const refreshSectorQuotes = useCallback(
+    async (force = false) => {
+      if (force || !sectorHydratedRef.current) {
+        sectorHydratedRef.current = true;
+        setSectorBatchProgress('HYDRATING CACHE...');
+        await hydrateSectorsCacheAndHistory();
+      }
+
+      const prioritySymbols = collectSectorViewSymbols(
+        INITIAL_STOCKS.map((s) => s.symbol),
+        watchlist,
+        true,
+        false
+      );
+      const nowMs = Date.now();
+      const targets = force
+        ? prioritySymbols
+        : prioritySymbols.filter((sym) => {
+            const existing = extraQuotesRef.current[sym.toUpperCase()];
+            if (!existing) return true;
+            return nowMs - new Date(existing.fetchedAt).getTime() > 60_000;
+          });
+
+      if (targets.length === 0) {
+        setSectorBatchProgress(null);
+        return;
+      }
+
+      const total = targets.length;
+      for (let i = 0; i < total; i += 24) {
+        const chunk = targets.slice(i, i + 24);
+        const doneCount = Math.min(i + chunk.length, total);
+        setSectorBatchProgress(`BATCH ${doneCount}/${total}`);
+        await fetchRealMarketQuotes(chunk, { includeFx: false, onlyRequested: true });
+      }
+      setSectorBatchProgress(null);
+    },
+    [watchlist, fetchRealMarketQuotes, hydrateSectorsCacheAndHistory]
+  );
+
+  // On-demand bounded batch loader triggered when expanding a sector or clicking LOAD +24
+  const loadSectorQuotesBatch = useCallback(
+    async (_sectorId: SectorBucketId, symbols: string[]) => {
+      const unique = Array.from(
+        new Set(symbols.map((s) => s.trim().toUpperCase()).filter(Boolean))
+      ).slice(0, 48);
+      if (unique.length === 0) return;
+
+      const total = unique.length;
+      for (let i = 0; i < total; i += 24) {
+        const chunk = unique.slice(i, i + 24);
+        const doneCount = Math.min(i + chunk.length, total);
+        setSectorBatchProgress(`LOADING +${doneCount}/${total}`);
+        await fetchRealMarketQuotes(chunk, { includeFx: false, onlyRequested: true });
+      }
+      setSectorBatchProgress(null);
+    },
+    [fetchRealMarketQuotes]
+  );
+
+  useEffect(() => {
+    if (activeTab !== 'sectors') return;
+    void refreshSectorQuotes(false);
+  }, [activeTab, refreshSectorQuotes]);
 
   // Analyze only unanalyzed Yahoo Finance stories using time-series features + Gemini (cached on server)
   const analyzeUnanalyzedArticles = useCallback(async (items: NewsItem[]) => {
@@ -642,14 +770,14 @@ export default function App() {
       }));
 
       try {
-        const res = await safeFetchJson<YahooRssApiResponse>('/api/news/yahoo');
+        const res = await safeFetchJson<YahooRssApiResponse>('/api/news/feeds');
         const data = res.data;
 
         if (!res.ok || !data?.ok) {
           const errMsg =
             data?.error ||
             res.error ||
-            `Yahoo Finance RSS error (HTTP ${res.status}). Existing feed stories preserved.`;
+            `Verified RSS feeds error (HTTP ${res.status}). Existing feed stories preserved.`;
           setNewsList((prev) => filterFeedNewsItems(prev));
           setYahooStatus((prev) => ({
             ...prev,
@@ -663,27 +791,36 @@ export default function App() {
         const rawIncoming: NewsItem[] = Array.isArray(data.items) ? data.items : [];
         const rawManualIncoming: NewsItem[] = Array.isArray(data.manualItems) ? data.manualItems : [];
         const incoming = filterFeedNewsItems([...rawManualIncoming, ...rawIncoming]);
-        const incomingYahoo = incoming.filter((item) => !isManualNewsItem(item));
+        const incomingVerified = incoming.filter((item) => !isManualNewsItem(item));
+        const feedStatuses = Array.isArray(data.feedStatuses) ? data.feedStatuses : undefined;
+        const countsByProvider = data.countsByProvider;
+        const liveFeedsCount = feedStatuses ? feedStatuses.filter((f) => f.ok).length : null;
+        const totalFeedsCount = feedStatuses ? feedStatuses.length : null;
+        const feedsSuffix =
+          liveFeedsCount !== null && totalFeedsCount !== null
+            ? ` · ${liveFeedsCount}/${totalFeedsCount} feeds live`
+            : '';
 
         if (incoming.length === 0) {
           setNewsList((prev) => filterFeedNewsItems(prev));
           setYahooStatus({
             loading: false,
             error: null,
-            statusMessage:
-              'Yahoo Finance RSS returned 0 stories. Existing feed articles preserved.',
+            statusMessage: `Verified RSS feeds returned 0 stories${feedsSuffix}. Existing articles preserved.`,
             lastSync: syncTimeStr,
+            countsByProvider,
+            feedStatuses,
           });
           return { ok: true, newCount: 0, totalIncoming: 0 };
         }
 
-        const brandNew = incomingYahoo.filter((item) => !seenYahooIdsRef.current.has(item.id));
-        for (const item of incomingYahoo) {
+        const brandNew = incomingVerified.filter((item) => !seenYahooIdsRef.current.has(item.id));
+        for (const item of incomingVerified) {
           seenYahooIdsRef.current.add(item.id);
         }
 
         setNewsList((prev) => {
-          const next = mergeAndDeduplicateNews(prev, incoming, 40);
+          const next = mergeAndDeduplicateNews(prev, incoming, 80);
           savePersistedManualNews(next);
           return next;
         });
@@ -692,10 +829,10 @@ export default function App() {
         void analyzeUnanalyzedArticles(incoming);
 
         const topNew = brandNew.find((item) => item.volatilityScore >= volatilityThreshold);
-        if (topNew && seenYahooIdsRef.current.size > incomingYahoo.length) {
+        if (topNew && seenYahooIdsRef.current.size > incomingVerified.length) {
           dispatchAlert({
-            id: `alert-yahoo-${Date.now()}`,
-            title: `YAHOO RSS WIRE: ${topNew.targetSymbol} ${topNew.primaryAction}`,
+            id: `alert-rss-${Date.now()}`,
+            title: `VERIFIED WIRE: ${topNew.targetSymbol} ${topNew.primaryAction}`,
             message: topNew.headline,
             urgency: topNew.impactScore >= 85 ? 'CRITICAL' : 'HIGH',
             timestamp: 'Just now',
@@ -709,19 +846,21 @@ export default function App() {
           error: null,
           statusMessage:
             brandNew.length > 0
-              ? `Yahoo Finance RSS synced (${brandNew.length} new, ${incomingYahoo.length} live stories)`
+              ? `Verified RSS synced (${brandNew.length} new, ${incomingVerified.length} stories${feedsSuffix})`
               : isManual
-              ? `Yahoo Finance RSS up to date (0 new stories; existing ${incomingYahoo.length} preserved)`
-              : `Yahoo Finance RSS active (${incomingYahoo.length} live stories)`,
+              ? `Verified RSS up to date (0 new; ${incomingVerified.length} stories${feedsSuffix})`
+              : `Verified RSS active (${incomingVerified.length} stories${feedsSuffix})`,
           lastSync: syncTimeStr,
+          countsByProvider,
+          feedStatuses,
         });
 
-        return { ok: true, newCount: brandNew.length, totalIncoming: incomingYahoo.length };
+        return { ok: true, newCount: brandNew.length, totalIncoming: incomingVerified.length };
       } catch (err) {
         const errMsg =
           err instanceof Error
-            ? `Yahoo Finance RSS unreachable (${err.message}). Existing feed stories preserved.`
-            : 'Yahoo Finance RSS network error. Existing feed stories preserved.';
+            ? `Verified RSS feeds unreachable (${err.message}). Existing feed stories preserved.`
+            : 'Verified RSS feeds network error. Existing feed stories preserved.';
         setNewsList((prev) => filterFeedNewsItems(prev));
         setYahooStatus((prev) => ({
           ...prev,
@@ -847,10 +986,10 @@ export default function App() {
 
     setSyncToast(
       yahooResult.ok
-        ? `LIVE FEED SYNCHRONIZED: ${quotesOk ? 'Real Quotes & FX' : 'Quotes Unavailable'}, Yahoo RSS${
+        ? `LIVE FEED SYNCHRONIZED: ${quotesOk ? 'Real Quotes & FX' : 'Quotes Unavailable'}, Verified RSS${
             yahooResult.newCount > 0 ? ` (+${yahooResult.newCount} new)` : ' (up to date)'
           } (${timeStr})`
-        : `Market sync (${timeStr}) — Yahoo RSS unavailable; existing stories preserved`
+        : `Market sync (${timeStr}) — Verified RSS unavailable; existing stories preserved`
     );
     setTimeout(() => {
       setSyncToast(null);
@@ -909,6 +1048,10 @@ export default function App() {
       void fetchRealMarketQuotes([clean], { includeFx: false, onlyRequested: true });
     }
     if (audioEnabled) playTerminalAlertSound('tick');
+    requestAnimationFrame(() => {
+      chartStationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      chartStationRef.current?.focus({ preventScroll: true });
+    });
   };
 
   const handleExecuteCommand = (_cmd: string) => {
@@ -980,6 +1123,7 @@ export default function App() {
               <NewsVolatilityFeed
                 newsList={newsList}
                 onSelectStock={handleSelectStock}
+                onOpenChart={handleQuickSearchStock}
                 selectedCountryFilter={selectedCountryFilter}
                 onClearCountryFilter={() => setSelectedCountryFilter(null)}
                 onRefreshAll={handleRefreshAll}
@@ -1094,7 +1238,11 @@ export default function App() {
 
         {/* Stock Chart Station Tab */}
         {activeTab === 'chart' && (
-          <div className="flex-1 overflow-y-auto flex flex-col gap-3">
+          <div
+            ref={chartStationRef}
+            tabIndex={-1}
+            className="flex-1 overflow-y-auto flex flex-col gap-3 outline-none"
+          >
             <StockChartStation
               stocks={stocks}
               selectedSymbol={selectedStockSymbol}
@@ -1127,6 +1275,29 @@ export default function App() {
           </div>
         )}
 
+        {/* Sectors Breakdown Tab */}
+        {activeTab === 'sectors' && (
+          <div className="flex-1 overflow-y-auto">
+            <SectorsView
+              tapeStocks={stocks}
+              watchlistSymbols={watchlist}
+              quotesBySymbol={quotesBySymbol}
+              selectedSymbol={selectedStockSymbol}
+              onSelectStock={handleQuickSearchStock}
+              onRefreshQuotes={() => void refreshSectorQuotes(true)}
+              onLoadSectorQuotes={(sectorId, symbols) =>
+                void loadSectorQuotesBatch(sectorId, symbols)
+              }
+              isRefreshing={isRefreshing || Boolean(sectorBatchProgress)}
+              batchProgressText={sectorBatchProgress}
+              liveNewsList={newsList}
+              historyNewsSignals={sectorHistoryNews}
+              historyPricePointsBySymbol={sectorHistoryPrices}
+              historyCutoffIso={sectorHistoryCutoffIso}
+            />
+          </div>
+        )}
+
         {/* Forex Matrix Tab */}
         {activeTab === 'forex' && (
           <div className="flex-1 overflow-hidden">
@@ -1155,16 +1326,26 @@ export default function App() {
 
           {activeToast.symbol && (
             <div className="mt-2 pt-2 border-t border-[#262c36] flex items-center justify-between text-[11px]">
-              <span className="text-gray-400">
-                Target: <strong className="text-white font-mono">{activeToast.symbol}</strong>
-              </span>
               <button
+                type="button"
                 onClick={() => {
-                  setSelectedStockSymbol(activeToast.symbol!);
-                  setActiveTab('chart');
+                  handleQuickSearchStock(activeToast.symbol!);
                   setActiveToast(null);
                 }}
-                className="px-2 py-0.5 rounded-[2px] bg-[#ff9900] text-black font-bold hover:bg-[#ffb000]"
+                title={`Open ${activeToast.symbol} in STK CHARTS <GO>`}
+                className="text-gray-400 hover:text-[#ffb000] px-1.5 py-0.5 rounded-[2px] border border-transparent hover:border-[#ff9900]/60 hover:bg-[#ff9900]/10 transition-colors cursor-pointer"
+              >
+                Target:{' '}
+                <strong className="text-[#ffb000] font-mono underline decoration-[#ffb000]/40 underline-offset-2">
+                  {activeToast.symbol}
+                </strong>
+              </button>
+              <button
+                onClick={() => {
+                  handleQuickSearchStock(activeToast.symbol!);
+                  setActiveToast(null);
+                }}
+                className="px-2 py-0.5 rounded-[2px] bg-[#ff9900] text-black font-bold hover:bg-[#ffb000] cursor-pointer"
               >
                 VIEW CHART &lt;GO&gt;
               </button>

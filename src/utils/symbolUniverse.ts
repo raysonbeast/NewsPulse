@@ -66,12 +66,19 @@ export function matchesUniverseFilter(
  */
 export function filterSymbolUniverse(
   universe: UniverseSymbolMeta[],
-  options: { filter?: MarketUniverseFilter | string; query?: string } = {}
+  options: { filter?: MarketUniverseFilter | string; sector?: string; query?: string } = {}
 ): UniverseSymbolMeta[] {
   const filter = options.filter ?? 'ALL';
+  const sectorFilter = (options.sector ?? 'ALL').trim().toLowerCase();
   const q = normalizeTickerInput(options.query ?? '').toLowerCase();
 
-  const base = universe.filter((entry) => matchesUniverseFilter(entry, filter));
+  const base = universe.filter((entry) => {
+    if (!matchesUniverseFilter(entry, filter)) return false;
+    if (sectorFilter && sectorFilter !== 'all') {
+      return entry.sector.toLowerCase() === sectorFilter;
+    }
+    return true;
+  });
   if (!q) return base;
 
   const scored: Array<{ entry: UniverseSymbolMeta; rank: number }> = [];
@@ -79,6 +86,7 @@ export function filterSymbolUniverse(
     const sym = entry.symbol.toLowerCase();
     const name = entry.name.toLowerCase();
     const sector = entry.sector.toLowerCase();
+    const subSector = (entry.subSector ?? '').toLowerCase();
 
     if (sym === q) {
       scored.push({ entry, rank: 0 });
@@ -92,6 +100,8 @@ export function filterSymbolUniverse(
       scored.push({ entry, rank: 4 });
     } else if (sector.includes(q)) {
       scored.push({ entry, rank: 5 });
+    } else if (subSector.includes(q)) {
+      scored.push({ entry, rank: 6 });
     }
   }
 
@@ -149,6 +159,21 @@ export function computeUniverseCounts(
     if (item.exchange === 'CRYPTO') counts.CRYPTO++;
   }
 
+  return counts;
+}
+
+/**
+ * Computes symbol counts per canonical sector within the selected market/exchange filter.
+ */
+export function computeUniverseSectorCounts(
+  universe: UniverseSymbolMeta[] = MARKET_UNIVERSE,
+  filter: MarketUniverseFilter | string = 'ALL'
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const item of universe) {
+    if (!matchesUniverseFilter(item, filter)) continue;
+    counts[item.sector] = (counts[item.sector] ?? 0) + 1;
+  }
   return counts;
 }
 

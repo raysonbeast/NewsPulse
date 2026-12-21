@@ -24,7 +24,8 @@ import {
   Radio,
   Zap,
   LogIn,
-  LogOut
+  LogOut,
+  Layers
 } from 'lucide-react';
 import { playTerminalAlertSound } from '../data/marketData';
 import { MARKET_UNIVERSE } from '../data/marketUniverse';
@@ -32,7 +33,7 @@ import { filterSymbolUniverse, normalizeTickerInput } from '../utils/symbolUnive
 import { getUsEquityMarketStatus, UsMarketStatus } from '../utils/marketHours';
 import { useAuth } from '../context/AuthContext';
 
-export type TerminalTab = 'dashboard' | 'chart' | 'map' | 'forex';
+export type TerminalTab = 'dashboard' | 'chart' | 'sectors' | 'map' | 'forex';
 export type ThemeColor = 'amber' | 'green' | 'cyan' | 'monochrome';
 export type StreamSpeed = 'fast' | 'normal' | 'slow' | 'paused';
 
@@ -108,7 +109,7 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
 
   const commandSuggestions = React.useMemo(() => {
     const q = normalizeTickerInput(commandInput);
-    if (!q || ['TOP', 'MAP', 'WORLD', 'CHART', 'STK', 'FX', 'CURR', 'ALERT', 'ALERTS', 'REFRESH', 'SYNC', 'HOME'].includes(q)) {
+    if (!q || ['TOP', 'MAP', 'WORLD', 'CHART', 'STK', 'SECTOR', 'SECTORS', 'FX', 'CURR', 'ALERT', 'ALERTS', 'REFRESH', 'SYNC', 'HOME'].includes(q)) {
       return [];
     }
     return filterSymbolUniverse(MARKET_UNIVERSE, { filter: 'ALL', query: q }).slice(0, 6);
@@ -126,6 +127,8 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
       onRefreshAll();
     } else if (trimmed === 'TOP' || trimmed === 'TOP <GO>' || trimmed === 'HOME') {
       onTabChange('dashboard');
+    } else if (trimmed === 'SECTOR' || trimmed === 'SECTORS' || trimmed === 'SECTORS <GO>') {
+      onTabChange('sectors');
     } else if (trimmed === 'MAP' || trimmed === 'MAP <GO>' || trimmed === 'WORLD') {
       onTabChange('map');
     } else if (trimmed === 'CHART' || trimmed === 'CHART <GO>' || trimmed === 'STK') {
@@ -398,6 +401,18 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
           >
             <TrendingUp className="w-3.5 h-3.5" />
             <span>STK CHARTS &lt;GO&gt;</span>
+          </button>
+
+          <button
+            onClick={() => onTabChange('sectors')}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'sectors'
+                ? themeColors.activeTabBg
+                : 'border-[#262c36] bg-[#14181f] text-gray-300 hover:text-white hover:border-gray-500'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>SECTORS &lt;GO&gt;</span>
           </button>
 
           <button

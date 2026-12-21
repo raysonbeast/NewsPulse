@@ -8,15 +8,23 @@ import assert from 'node:assert/strict';
 import {
   YAHOO_RSS_URL,
   YAHOO_POLL_INTERVAL_MS,
+  VERIFIED_RSS_FEEDS,
+  parseRssXml,
   parseYahooRssXml,
+  buildFeedNewsItems,
   buildYahooNewsItems,
   mergeAndDeduplicateNews,
+  balanceNewsBySector,
   sanitizeExternalNewsUrl,
 } from './yahooRss';
+import { canonicalSectorBucket } from './sectorGrouping';
 
 test('YAHOO_POLL_INTERVAL_MS is 5 minutes (300_000 ms) and URL points to Yahoo Finance RSS', () => {
   assert.equal(YAHOO_POLL_INTERVAL_MS, 300_000);
   assert.equal(YAHOO_RSS_URL, 'https://finance.yahoo.com/news/rssindex');
+  assert.ok(VERIFIED_RSS_FEEDS.some((f) => f.provider === 'CNBC_RSS'));
+  assert.ok(VERIFIED_RSS_FEEDS.some((f) => f.provider === 'FT_RSS' && f.paywalled));
+  assert.ok(VERIFIED_RSS_FEEDS.some((f) => f.provider === 'WSJ_RSS' && f.paywalled));
 });
 
 test('sanitizeExternalNewsUrl allows http/https and blocks javascript/data schemes', () => {
@@ -74,6 +82,49 @@ test('parseYahooRssXml parses CDATA/entities, strips HTML, and deduplicates dupl
   assert.equal(entries[2].link, undefined);
 });
 
+test('parseRssXml preserves verified CNBC/FT/WSJ metadata and paywall flags cleanly', () => {
+  const wsjXml = `<rss><channel>
+    <item>
+      <guid>WP-WSJ-101</guid>
+      <title>Banks&#x2019; Bond Trading Revenue Jumps as Rates Swing</title>
+      <description>JPMorgan and Goldman Sachs report stronger fixed-income desks.</description>
+      <link>https://www.wsj.com/finance/banks-bond-trading-101?mod=rss_markets_main</link>
+      <pubDate>Sun, 22 Nov 2026 07:00:00 GMT</pubDate>
+    </item>
+  </channel></rss>`;
+
+  const parsedWsj = parseRssXml(wsjXml, {
+    provider: 'WSJ_RSS',
+    sourceLabel: 'Wall Street Journal Markets',
+    category: 'Markets',
+    paywalled: true,
+  });
+  const builtWsj = buildFeedNewsItems(parsedWsj, new Date('2026-11-22T07:10:00Z'), 'WSJ_RSS');
+  assert.equal(builtWsj.length, 1);
+  assert.equal(builtWsj[0].feedProvider, 'WSJ_RSS');
+  assert.equal(builtWsj[0].isPaywalled, true);
+  assert.ok(builtWsj[0].id.startsWith('wsj-rss-'));
+  assert.equal(builtWsj[0].headline, 'Banks’ Bond Trading Revenue Jumps as Rates Swing');
+
+  const cnbcXml = `<rss><channel>
+    <item>
+      <guid>cnbc-202</guid>
+      <title>Eli Lilly Drug Approval Boosts Healthcare Stocks</title>
+      <description>FDA clearance lifts pharma outlook for 2027.</description>
+      <link>https://www.cnbc.com/2026/11/22/eli-lilly-fda.html</link>
+      <pubDate>Sun, 22 Nov 2026 07:05:00 GMT</pubDate>
+    </item>
+  </channel></rss>`;
+  const builtCnbc = buildFeedNewsItems(
+    parseRssXml(cnbcXml, { provider: 'CNBC_RSS', sourceLabel: 'CNBC Top News', category: 'Top News', paywalled: false }),
+    new Date('2026-11-22T07:10:00Z'),
+    'CNBC_RSS'
+  );
+  assert.equal(builtCnbc[0].feedProvider, 'CNBC_RSS');
+  assert.equal(builtCnbc[0].isPaywalled, false);
+  assert.ok(builtCnbc[0].id.startsWith('cnbc-rss-'));
+});
+
 test('buildYahooNewsItems produces quantified NewsItems and mergeAndDeduplicateNews prevents repeats across polls', () => {
   const entries = parseYahooRssXml(`
     <rss><channel>
@@ -93,7 +144,6 @@ test('buildYahooNewsItems produces quantified NewsItems and mergeAndDeduplicateN
   assert.equal(firstPoll[0].minutesAgo, 15);
   assert.ok(firstPoll[0].volatilityScore > 50);
 
-  // Second poll with identical story (different tracking param) plus one new story
   const secondEntries = parseYahooRssXml(`
     <rss><channel>
       <item>
@@ -121,7 +171,7 @@ test('buildYahooNewsItems produces quantified NewsItems and mergeAndDeduplicateN
   assert.equal(merged[1].guid, 'chip-002');
   assert.equal(merged[1].url, 'https://finance.yahoo.com/news/chip-tariffs.html');
 
-  // Non-Yahoo synthetic/template items (Defense, Maritime, Bloomberg Wire, etc.) must be filtered out
+  // Non-verified synthetic/template items (Defense, Maritime, Bloomberg Wire, etc.) must be filtered out
   const syntheticDefenseItem = {
     ...firstPoll[0],
     id: 'wire-12345',
@@ -147,4 +197,59 @@ test('buildYahooNewsItems produces quantified NewsItems and mergeAndDeduplicateN
   assert.equal(filteredMerged.length, 2);
   assert.ok(filteredMerged.every((item) => item.feedProvider === 'YAHOO_FINANCE_RSS'));
 });
+
+test('balanceNewsBySector caps any single sector to max 2 stories in the top 10', () => {
+  const base = buildYahooNewsItems(
+    parseYahooRssXml(`<rss><channel>
+      <item><title>Seed Item</title><guid>seed</guid><pubDate>Sun, 22 Nov 2026 06:00:00 GMT</pubDate></item>
+    </channel></rss>`)
+  )[0];
+
+  const makeItem = (id: string, sector: string, targetSymbol: string, vol: number) => ({
+    ...base,
+    id,
+    guid: id,
+    headline: `${id} headline`,
+    primarySector: sector,
+    targetSymbol,
+    volatilityScore: vol,
+    impactScore: vol,
+  });
+
+  const pool = [
+    makeItem('t1', 'Technology - Semiconductors', 'NVDA', 98),
+    makeItem('t2', 'Technology - Semiconductors', 'AMD', 97),
+    makeItem('t3', 'Technology - Semiconductors', 'INTC', 96),
+    makeItem('t4', 'Artificial Intelligence & Cloud', 'MSFT', 95),
+    makeItem('t5', 'Technology - Consumer & Cloud', 'AAPL', 94),
+    makeItem('e1', 'Energy - Crude Oil', 'XOM', 88),
+    makeItem('e2', 'Energy - Crude Oil', 'CVX', 84),
+    makeItem('f1', 'Financials - Banking', 'JPM', 82),
+    makeItem('h1', 'Healthcare - Pharmaceuticals', 'LLY', 80),
+    makeItem('d1', 'Aerospace & Defense', 'LMT', 78),
+    makeItem('c1', 'Consumer Discretionary - Retail', 'WMT', 75),
+    makeItem('a1', 'Electric Vehicles & Clean Tech', 'TSLA', 73),
+    makeItem('m1', 'Macro - Monetary Policy', 'SPY', 71),
+  ];
+
+  const balanced = balanceNewsBySector(pool, { topN: 10, maxPerSectorInTop: 2 });
+  assert.equal(balanced.length, pool.length);
+
+  const top10 = balanced.slice(0, 10);
+  const bucketCounts: Record<string, number> = {};
+  for (const item of top10) {
+    const bucket = canonicalSectorBucket(item.primarySector, item.targetSymbol);
+    bucketCounts[bucket] = (bucketCounts[bucket] ?? 0) + 1;
+  }
+
+  for (const [bucket, count] of Object.entries(bucketCounts)) {
+    assert.ok(count <= 2, `Expected bucket ${bucket} <= 2 in top 10, got ${count}`);
+  }
+  assert.equal(bucketCounts.TECH_SEMI, 2);
+  assert.ok(top10.some((i) => i.id === 't1'));
+  assert.ok(top10.some((i) => i.id === 't2'));
+  assert.ok(top10.some((i) => i.id === 'h1'));
+  assert.ok(top10.some((i) => i.id === 'e1'));
+});
+
 

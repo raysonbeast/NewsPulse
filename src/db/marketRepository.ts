@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { desc, eq, inArray, like } from 'drizzle-orm';
+import { desc, eq, gte, inArray, like, or } from 'drizzle-orm';
 import { db, isDatabaseConfigured } from '../db/index.ts';
 import {
   finnhubQuotes,
@@ -14,6 +14,13 @@ import { NewsItem } from '../utils/volatilityEngine.ts';
 import { normalizeHeadlineKey, normalizeNewsUrlKey } from '../utils/yahooRss.ts';
 import { ArticleTrendAnalysis, RealQuoteSnapshot, TimeSeriesFeatures } from '../utils/timeSeriesEngine.ts';
 import { FinnhubQuote, GeminiFinnhubAnalysis } from '../utils/finnhubQuote.ts';
+import {
+  filterTrailing14Days,
+  FOURTEEN_DAYS_MS,
+  HistoricalNewsSignalInput,
+  HistoricalPricePoint,
+  parseTimestampMs,
+} from '../utils/stochasticSignalEngine.ts';
 
 export async function persistYahooArticles(
   items: NewsItem[],
@@ -74,6 +81,31 @@ export async function getRecentPersistedYahooArticles(limit = 40): Promise<NewsI
   } catch (error) {
     console.error('Database query failed in getRecentPersistedYahooArticles:', error);
     throw new Error('Failed to load cached news articles.', { cause: error });
+  }
+}
+
+export async function getRecentPersistedVerifiedArticles(limit = 80): Promise<NewsItem[]> {
+  if (!isDatabaseConfigured()) return [];
+  try {
+    const rows = await db
+      .select({ payloadJson: newsArticles.payloadJson })
+      .from(newsArticles)
+      .where(
+        or(
+          like(newsArticles.articleId, 'yahoo-rss-%'),
+          like(newsArticles.articleId, 'cnbc-rss-%'),
+          like(newsArticles.articleId, 'ft-rss-%'),
+          like(newsArticles.articleId, 'wsj-rss-%')
+        )
+      )
+      .orderBy(desc(newsArticles.fetchedAt))
+      .limit(limit);
+    return rows
+      .map((r) => r.payloadJson as unknown as NewsItem)
+      .filter((item) => item && typeof item.id === 'string');
+  } catch (error) {
+    console.error('Database query failed in getRecentPersistedVerifiedArticles:', error);
+    return [];
   }
 }
 
@@ -440,5 +472,196 @@ export async function persistFinnhubGeminiSignal(params: {
   } catch (error) {
     console.error('Database persistence failed in persistFinnhubGeminiSignal:', error);
     throw new Error('Failed to save quote analysis.', { cause: error });
+  }
+}
+
+/**
+ * Fetches the single latest cached quote snapshot per symbol stored in PostgreSQL
+ * within the trailing 14-day window (zero upstream API calls).
+ */
+export async function getAllLatestCachedQuotes(
+  maxAgeMs = FOURTEEN_DAYS_MS
+): Promise<Record<string, RealQuoteSnapshot>> {
+  if (!isDatabaseConfigured()) return {};
+  try {
+    const cutoff = new Date(Date.now() - Math.min(maxAgeMs, FOURTEEN_DAYS_MS));
+    const rows = await db
+      .select()
+      .from(finnhubQuotes)
+      .where(gte(finnhubQuotes.fetchedAt, cutoff))
+      .orderBy(desc(finnhubQuotes.fetchedAt))
+      .limit(2500);
+
+    const result: Record<string, RealQuoteSnapshot> = {};
+    for (const row of rows) {
+      const key = row.symbol.toUpperCase();
+      if (result[key]) continue;
+      if (!Number.isFinite(row.currentPrice) || row.currentPrice <= 0) continue;
+      const raw = (row.rawJson ?? {}) as Record<string, unknown>;
+      result[key] = {
+        symbol: key,
+        yahooSymbol: typeof raw.yahooSymbol === 'string' ? raw.yahooSymbol : row.finnhubSymbol,
+        price: Number(row.currentPrice.toFixed(4)),
+        change: Number((row.change ?? row.currentPrice - row.previousClose).toFixed(4)),
+        changePct: Number(
+          (
+            row.changePct ??
+            (row.previousClose > 0
+              ? ((row.currentPrice - row.previousClose) / row.previousClose) * 100
+              : 0)
+          ).toFixed(2)
+        ),
+        open: Number(row.open.toFixed(4)),
+        high: Number(row.high.toFixed(4)),
+        low: Number(row.low.toFixed(4)),
+        previousClose: Number(row.previousClose.toFixed(4)),
+        volume: typeof raw.volume === 'string' ? raw.volume : 'N/A',
+        rawVolume: typeof raw.rawVolume === 'number' ? raw.rawVolume : 0,
+        week52High: typeof raw.week52High === 'number' ? raw.week52High : undefined,
+        week52Low: typeof raw.week52Low === 'number' ? raw.week52Low : undefined,
+        marketState: typeof raw.marketState === 'string' ? raw.marketState : undefined,
+        dataStatus: 'LAST_CLOSE',
+        quoteTimestamp: row.quoteTimestamp,
+        fetchedAt: row.fetchedAt.toISOString(),
+      };
+    }
+    return result;
+  } catch (error) {
+    console.warn(
+      'Database query skipped in getAllLatestCachedQuotes:',
+      error instanceof Error ? error.message : error
+    );
+    return {};
+  }
+}
+
+/**
+ * Fetches real persisted news records strictly within the trailing 14-day window
+ * for deterministic EMA sentiment decay & conflict resolution.
+ */
+export async function getTrailing14DayNewsSignals(
+  limit = 500,
+  nowMs: number = Date.now()
+): Promise<HistoricalNewsSignalInput[]> {
+  if (!isDatabaseConfigured()) return [];
+  try {
+    const cutoff = new Date(nowMs - FOURTEEN_DAYS_MS);
+    const rows = await db
+      .select({
+        articleId: newsArticles.articleId,
+        primarySymbol: newsArticles.primarySymbol,
+        title: newsArticles.title,
+        source: newsArticles.source,
+        pubDate: newsArticles.pubDate,
+        volatilityScore: newsArticles.volatilityScore,
+        payloadJson: newsArticles.payloadJson,
+        fetchedAt: newsArticles.fetchedAt,
+      })
+      .from(newsArticles)
+      .where(gte(newsArticles.fetchedAt, cutoff))
+      .orderBy(desc(newsArticles.fetchedAt))
+      .limit(limit);
+
+    const parsed: HistoricalNewsSignalInput[] = [];
+    for (const row of rows) {
+      const payload = (row.payloadJson ?? {}) as Partial<NewsItem>;
+      // Prefer real article pubDate when available so stale republished stories > 14 days are strictly discarded
+      const timestampMs =
+        parseTimestampMs(row.pubDate) ??
+        parseTimestampMs(payload.pubDate) ??
+        parseTimestampMs(row.fetchedAt);
+      if (!timestampMs) continue;
+
+      const affectedSymbols = Array.isArray(payload.affectedTickers)
+        ? payload.affectedTickers
+            .map((t) => (t?.symbol || '').trim().toUpperCase())
+            .filter(Boolean)
+        : [];
+      const primary = (row.primarySymbol || payload.targetSymbol || '').trim().toUpperCase();
+      const allSymbols = Array.from(new Set([primary, ...affectedSymbols].filter(Boolean)));
+      if (allSymbols.length === 0) continue;
+
+      const sentimentScore =
+        typeof payload.sentimentScore === 'number' && Number.isFinite(payload.sentimentScore)
+          ? payload.sentimentScore
+          : payload.primaryAction?.includes('BUY')
+          ? 0.55
+          : payload.primaryAction?.includes('SHORT')
+          ? -0.55
+          : 0;
+
+      parsed.push({
+        id: row.articleId,
+        symbol: primary || allSymbols[0],
+        symbols: allSymbols,
+        sentimentScore,
+        volatilityScore:
+          typeof row.volatilityScore === 'number' && Number.isFinite(row.volatilityScore)
+            ? row.volatilityScore
+            : payload.volatilityScore ?? 55,
+        timestampMs,
+        headline: row.title,
+        source: row.source,
+      });
+    }
+
+    return filterTrailing14Days(parsed, nowMs);
+  } catch (error) {
+    console.warn(
+      'Database query skipped in getTrailing14DayNewsSignals:',
+      error instanceof Error ? error.message : error
+    );
+    return [];
+  }
+}
+
+/**
+ * Fetches trailing 14-day stored quote price points per symbol (bounded to 24 points/symbol).
+ */
+export async function getTrailing14DayPriceHistory(
+  maxPointsPerSymbol = 24,
+  nowMs: number = Date.now()
+): Promise<Record<string, HistoricalPricePoint[]>> {
+  if (!isDatabaseConfigured()) return {};
+  try {
+    const cutoff = new Date(nowMs - FOURTEEN_DAYS_MS);
+    const rows = await db
+      .select({
+        symbol: finnhubQuotes.symbol,
+        currentPrice: finnhubQuotes.currentPrice,
+        quoteTimestamp: finnhubQuotes.quoteTimestamp,
+        fetchedAt: finnhubQuotes.fetchedAt,
+      })
+      .from(finnhubQuotes)
+      .where(gte(finnhubQuotes.fetchedAt, cutoff))
+      .orderBy(desc(finnhubQuotes.fetchedAt))
+      .limit(5000);
+
+    const bySymbol: Record<string, HistoricalPricePoint[]> = {};
+    for (const row of rows) {
+      if (!Number.isFinite(row.currentPrice) || row.currentPrice <= 0) continue;
+      const sym = row.symbol.toUpperCase();
+      const ts = parseTimestampMs(row.fetchedAt) ?? parseTimestampMs(row.quoteTimestamp);
+      if (!ts) continue;
+
+      if (!bySymbol[sym]) bySymbol[sym] = [];
+      if (bySymbol[sym].length < maxPointsPerSymbol) {
+        bySymbol[sym].push({ timestampMs: ts, price: Number(row.currentPrice.toFixed(4)) });
+      }
+    }
+
+    for (const sym of Object.keys(bySymbol)) {
+      bySymbol[sym] = filterTrailing14Days(bySymbol[sym], nowMs).sort(
+        (a, b) => a.timestampMs - b.timestampMs
+      );
+    }
+
+    return bySymbol;
+  } catch (error) {
+    console.warn(
+      'Database query skipped in getTrailing14DayPriceHistory:',
+      error instanceof Error ? error.message : error
+    );
+    return {};
   }
 }

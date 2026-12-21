@@ -24,12 +24,34 @@ export type MarketUniverseFilter =
   | 'COMMODITY'
   | 'CRYPTO';
 
+export type CanonicalSector =
+  | 'Technology & Semiconductors'
+  | 'Energy & Commodities'
+  | 'Automobiles & EVs'
+  | 'Financials & Banking'
+  | 'Industrials & Defense'
+  | 'Consumer & Retail'
+  | 'Healthcare'
+  | 'Global / Macro';
+
+export const CANONICAL_SECTORS: readonly CanonicalSector[] = [
+  'Technology & Semiconductors',
+  'Energy & Commodities',
+  'Automobiles & EVs',
+  'Financials & Banking',
+  'Industrials & Defense',
+  'Consumer & Retail',
+  'Healthcare',
+  'Global / Macro',
+] as const;
+
 export interface UniverseSymbolMeta {
   symbol: string;
   name: string;
   exchange: UniverseExchange;
   secondaryExchange?: UniverseExchange;
-  sector: string;
+  sector: CanonicalSector;
+  subSector?: string;
   isSp500: boolean;
   country: string;
 }
@@ -625,29 +647,120 @@ const EXTRA_NASDAQ_NYSE_EQUITIES: CompactEntry[] = [
   ['CPNG', 'Coupang Inc.', 'NYSE', 'E-Commerce'],
 ];
 
+const AUTO_EV_SYMBOLS = new Set([
+  'TSLA', 'GM', 'F', 'RIVN', 'LCID', 'NIO', '7203', 'APTV', 'BWA',
+]);
+
+const GLOBAL_MACRO_SYMBOLS = new Set([
+  'SPY', 'QQQ', 'DIA', 'IWM', 'TLT', 'TQQQ', 'BTC/USD', 'MARA', 'RIOT',
+]);
+
+const ENERGY_COMMODITY_SYMBOLS = new Set([
+  'CL.1', 'GC.1', 'GLD', 'SLV', 'USO', 'FSLR', 'ENPH',
+]);
+
+const FINANCIAL_EXTRA_SYMBOLS = new Set([
+  'COIN', 'HOOD', 'SOFI', 'AFRM', 'UPST', 'NU',
+]);
+
+const TECH_EXTRA_SYMBOLS = new Set([
+  '6758', 'GOOGL', 'GOOG', 'META', 'TMUS', 'VZ', 'T', 'CHTR', 'EA', 'TTWO',
+  'SNAP', 'PINS', 'RDDT', 'DUOL', 'TOST', 'RBLX', 'U', 'TTD', 'ZM', 'DOCU',
+  'IONQ', 'ASTS', 'GTLB', 'MSTR', 'SHOP', 'SOXL', 'TSM', 'ASML', 'ARM', 'MRVL',
+  'SNOW', 'DDOG', 'NET', 'MDB', 'ZS', 'OKTA', 'TWLO',
+]);
+
+const INDUSTRIAL_EXTRA_SYMBOLS = new Set(['IOT']);
+
+const CONSUMER_EXTRA_SYMBOLS = new Set([
+  '9988', 'BABA', 'PDD', 'JD', 'MELI', 'SE', 'CHWY', 'CPNG', 'CAVA', 'DKNG',
+  'SPOT', 'ROKU', 'DIS', 'NFLX', 'CMCSA', 'WBD', 'LYV', 'FOXA', 'FOX', 'NWSA',
+  'PARA', 'OMC', 'IPG', 'MTCH',
+]);
+
+function mapToCanonicalSector(symbol: string, rawSector: string): CanonicalSector {
+  const sym = symbol.trim().toUpperCase();
+  if (GLOBAL_MACRO_SYMBOLS.has(sym)) return 'Global / Macro';
+  if (AUTO_EV_SYMBOLS.has(sym)) return 'Automobiles & EVs';
+  if (ENERGY_COMMODITY_SYMBOLS.has(sym)) return 'Energy & Commodities';
+  if (FINANCIAL_EXTRA_SYMBOLS.has(sym)) return 'Financials & Banking';
+  if (INDUSTRIAL_EXTRA_SYMBOLS.has(sym)) return 'Industrials & Defense';
+  if (CONSUMER_EXTRA_SYMBOLS.has(sym)) return 'Consumer & Retail';
+  if (TECH_EXTRA_SYMBOLS.has(sym)) return 'Technology & Semiconductors';
+
+  const s = (rawSector || '').toLowerCase();
+  if (s === 'health care' || s.includes('health') || s.includes('pharma') || s.includes('biotech')) {
+    return 'Healthcare';
+  }
+  if (
+    s === 'energy' ||
+    s === 'utilities' ||
+    s === 'materials' ||
+    s.includes('commodity') ||
+    s.includes('oil') ||
+    s.includes('gold')
+  ) {
+    return 'Energy & Commodities';
+  }
+  if (s === 'financials' || s === 'real estate' || s.includes('bank') || s.includes('fintech')) {
+    return 'Financials & Banking';
+  }
+  if (s === 'industrials' || s.includes('defense') || s.includes('aerospace')) {
+    return 'Industrials & Defense';
+  }
+  if (
+    s === 'consumer staples' ||
+    s === 'consumer discretionary' ||
+    s.includes('retail') ||
+    s.includes('e-commerce') ||
+    s.includes('dining')
+  ) {
+    return 'Consumer & Retail';
+  }
+  if (
+    s === 'information technology' ||
+    s === 'communication services' ||
+    s.includes('semiconductor') ||
+    s.includes('cloud') ||
+    s.includes('cybersecurity') ||
+    s.includes('software') ||
+    s.includes('quantum') ||
+    s.includes('telecom') ||
+    s.includes('gaming')
+  ) {
+    return 'Technology & Semiconductors';
+  }
+  if (s.includes('auto') || s.includes('electric vehicle')) {
+    return 'Automobiles & EVs';
+  }
+  return 'Global / Macro';
+}
+
 function buildMarketUniverse(): UniverseSymbolMeta[] {
   const bySymbol = new Map<string, UniverseSymbolMeta>();
 
   // 1. Seed with full S&P 500 constituent list
-  for (const [symbol, name, exchange, sector] of SP500_CONSTITUENTS) {
+  for (const [symbol, name, exchange, subSector] of SP500_CONSTITUENTS) {
     bySymbol.set(symbol, {
       symbol,
       name,
       exchange,
-      sector,
+      sector: mapToCanonicalSector(symbol, subSector),
+      subSector,
       isSp500: true,
       country: 'United States',
     });
   }
 
   // 2. Add extra NASDAQ / NYSE equities & ETFs if not already present
-  for (const [symbol, name, exchange, sector] of EXTRA_NASDAQ_NYSE_EQUITIES) {
+  for (const [symbol, name, exchange, subSector] of EXTRA_NASDAQ_NYSE_EQUITIES) {
     if (!bySymbol.has(symbol)) {
       bySymbol.set(symbol, {
         symbol,
         name,
         exchange,
-        sector,
+        sector: mapToCanonicalSector(symbol, subSector),
+        subSector,
         isSp500: false,
         country: 'United States',
       });
@@ -670,7 +783,8 @@ function buildMarketUniverse(): UniverseSymbolMeta[] {
         name: stock.name,
         exchange,
         secondaryExchange: stock.symbol === 'ASML' ? 'NASDAQ' : undefined,
-        sector: stock.sector,
+        sector: mapToCanonicalSector(stock.symbol, stock.sector),
+        subSector: stock.sector,
         isSp500: false,
         country: stock.country,
       });

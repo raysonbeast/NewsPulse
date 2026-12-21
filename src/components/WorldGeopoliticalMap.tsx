@@ -1051,9 +1051,20 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                 </div>
 
                 <div className="text-right">
-                  <div className="text-xs font-bold text-gray-300">
-                    Target: <span className="text-[#ffb000] font-mono">{country.primaryActionTarget}</span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectStock(country.primaryActionTarget);
+                    }}
+                    title={`Open ${country.primaryActionTarget} in STK CHARTS <GO>`}
+                    className="text-xs font-bold text-gray-300 hover:text-[#ffb000] px-1.5 py-0.5 rounded-[2px] border border-transparent hover:border-[#ff9900]/60 hover:bg-[#ff9900]/10 transition-colors cursor-pointer"
+                  >
+                    Target:{' '}
+                    <span className="text-[#ffb000] font-mono underline decoration-[#ffb000]/40 underline-offset-2">
+                      {country.primaryActionTarget}
+                    </span>
+                  </button>
                   <div className="mt-1">{getActionBadge(country.advisedAction)}</div>
                 </div>
               </div>
