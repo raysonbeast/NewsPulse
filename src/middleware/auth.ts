@@ -5,7 +5,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { DecodedIdToken } from 'firebase-admin/auth';
-import { adminAuth } from '../lib/firebase-admin.ts';
+import { getAdminAuth } from '../lib/firebase-admin.ts';
 
 export interface AuthRequest extends Request {
   user?: DecodedIdToken;
@@ -16,6 +16,7 @@ export const requireAuth = async (
   res: Response,
   next: NextFunction
 ) => {
+  const adminAuth = getAdminAuth();
   if (!adminAuth) {
     return res.status(503).json({
       ok: false,

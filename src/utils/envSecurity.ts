@@ -36,8 +36,8 @@ export function cleanEnvValue(raw: unknown): string | undefined {
 }
 
 /**
- * Resolves Firebase Web SDK configuration from Vite environment variables first,
- * with an optional gitignored local config fallback, returning null when unconfigured.
+ * Resolves Firebase Web SDK configuration from Vite environment variables,
+ * returning null when unconfigured or containing template placeholders.
  */
 export function resolveFirebaseClientConfig(
   env: Record<string, unknown>,

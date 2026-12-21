@@ -20,7 +20,7 @@ Real-time equity & macro market intelligence workstation combining live market q
 
    - **AI & Live Quotes (Server-Side Only)**: Set `GEMINI_API_KEY` and `FINNHUB_API_KEY` in `.env`. Both are read strictly on the server and are never exposed to the browser bundle.
    - **PostgreSQL Persistence (Optional)**: Set `SQL_HOST`, `SQL_PORT`, `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD`, and `SQL_SSL` in `.env` (plus `SQL_ADMIN_USER` / `SQL_ADMIN_PASSWORD` when running Drizzle schema pushes). When unset, the server falls back gracefully without crashing.
-   - **Firebase Authentication (Optional)**: Set `FIREBASE_PROJECT_ID` and `VITE_FIREBASE_*` variables in `.env` (or copy `firebase-applet-config.example.json` to `firebase-applet-config.json`, which is gitignored).
+   - **Firebase Authentication (Optional)**: Set `FIREBASE_PROJECT_ID` (server) and `VITE_FIREBASE_*` (client) variables in `.env` (see `firebase-applet-config.example.json` for field reference). The app does not read `firebase-applet-config.json`; when unset, Sign-In is disabled with a console warning while RSS feeds, charts, and sectors continue to work normally.
 
 3. **Run development server**
 

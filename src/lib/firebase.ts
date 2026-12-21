@@ -5,20 +5,10 @@
 
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { Auth, getAuth, GoogleAuthProvider } from 'firebase/auth';
-import {
-  FirebaseClientConfigInput,
-  resolveFirebaseClientConfig,
-} from '../utils/envSecurity';
-
-const localConfigModules = import.meta.glob<{ default: FirebaseClientConfigInput }>(
-  '/firebase-applet-config.json',
-  { eager: true }
-);
-const localFallbackConfig = localConfigModules['/firebase-applet-config.json']?.default ?? null;
+import { resolveFirebaseClientConfig } from '../utils/envSecurity';
 
 const resolvedConfig = resolveFirebaseClientConfig(
-  import.meta.env as unknown as Record<string, unknown>,
-  localFallbackConfig
+  import.meta.env as unknown as Record<string, unknown>
 );
 
 let authInstance: Auth | null = null;
@@ -30,6 +20,10 @@ if (resolvedConfig) {
     console.warn('Firebase client initialization skipped:', err);
     authInstance = null;
   }
+} else {
+  console.warn(
+    '[NewsPulse] Firebase client config missing (set VITE_FIREBASE_API_KEY and VITE_FIREBASE_PROJECT_ID in .env). Sign-In and saved watchlists are disabled; RSS feeds, charts, and sector matrix remain active.'
+  );
 }
 
 export const isFirebaseClientConfigured = Boolean(authInstance);
