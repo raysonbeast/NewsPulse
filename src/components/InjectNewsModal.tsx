@@ -89,7 +89,7 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
 
     if (mode === 'text') {
       if (!headline.trim() || !body.trim()) {
-        setErrorMsg('Please enter both a Headline and Article / News Body.');
+        setErrorMsg('Please enter both a headline and article body.');
         return;
       }
     } else {
@@ -130,27 +130,27 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="inject-news-modal-title"
     >
-      <div className="w-full max-w-xl bg-[#0f1216] border border-[#ff9900]/70 rounded-[2px] overflow-hidden shadow-2xl">
+      <div className="w-full max-w-xl bg-[#0a0a0a] border border-white/[0.12] rounded-2xl overflow-hidden shadow-2xl">
         {/* Modal Header */}
-        <div className="px-4 py-2.5 bg-[#08090a] border-b border-[#262c36] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="p-1 rounded-[2px] bg-[#ff9900]/15 text-[#ff9900] border border-[#ff9900]/40">
+        <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-white/[0.04] text-indigo-300 border border-white/[0.08] flex items-center justify-center">
               <FilePlus2 className="w-4 h-4" />
             </div>
             <div>
               <h3
                 id="inject-news-modal-title"
-                className="text-xs sm:text-sm font-bold text-[#ff9900] uppercase tracking-wider"
+                className="text-base font-semibold text-white tracking-tight"
               >
-                NewsPulse Wire Injection Desk
+                Inject News Story
               </h3>
-              <p className="text-[11px] text-gray-400">
-                Score, tag, &amp; rank custom breaking copy or external article URLs alongside live RSS
+              <p className="text-xs text-zinc-400">
+                Score, tag, and rank custom copy or an article URL alongside live feeds
               </p>
             </div>
           </div>
@@ -160,14 +160,14 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
             onClick={handleClose}
             disabled={isSubmitting}
             aria-label="Close inject news modal"
-            className="p-1 rounded-[2px] text-gray-400 hover:text-white hover:bg-[#14181f] border border-transparent hover:border-[#262c36] cursor-pointer disabled:opacity-50"
+            className="p-2 rounded-full text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer disabled:opacity-50 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Mode Switcher */}
-        <div className="px-4 py-2 bg-[#08090a] border-b border-[#262c36] flex items-center gap-1.5">
+        <div className="px-6 py-3 bg-black/40 border-b border-white/[0.08] flex items-center gap-2">
           <button
             type="button"
             data-testid="inject-mode-text"
@@ -175,14 +175,14 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
               setMode('text');
               setErrorMsg(null);
             }}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-[2px] text-[11px] font-bold transition-colors cursor-pointer border ${
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
               mode === 'text'
-                ? 'bg-[#ff9900] text-black border-[#ff9900]'
-                : 'bg-[#14181f] text-gray-300 border-[#262c36] hover:text-white'
+                ? 'bg-white text-black'
+                : 'bg-white/[0.04] text-zinc-400 border border-white/[0.08] hover:text-white'
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>PASTE HEADLINE &amp; ARTICLE</span>
+            <span>Paste Headline &amp; Text</span>
           </button>
           <button
             type="button"
@@ -191,22 +191,22 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
               setMode('url');
               setErrorMsg(null);
             }}
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-[2px] text-[11px] font-bold transition-colors cursor-pointer border ${
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
               mode === 'url'
-                ? 'bg-[#ff9900] text-black border-[#ff9900]'
-                : 'bg-[#14181f] text-gray-300 border-[#262c36] hover:text-white'
+                ? 'bg-white text-black'
+                : 'bg-white/[0.04] text-zinc-400 border border-white/[0.08] hover:text-white'
             }`}
           >
             <Link2 className="w-3.5 h-3.5" />
-            <span>PASTE URL</span>
+            <span>Paste URL</span>
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 space-y-3 text-xs">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
           {errorMsg && (
             <div
               data-testid="inject-news-error"
-              className="p-2 rounded-[2px] bg-[#ff3b30]/10 border border-[#ff3b30]/50 text-[#ff3b30] flex items-start gap-2 text-[11px]"
+              className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 flex items-start gap-2 text-xs"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
@@ -217,12 +217,12 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
             <div>
               <label
                 htmlFor="inject-article-url"
-                className="block text-[10px] font-bold text-[#38bdf8] uppercase tracking-wider mb-1"
+                className="block text-xs font-medium text-zinc-300 mb-1.5"
               >
-                Article URL (http / https) <span className="text-[#ff3b30]">*</span>
+                Article URL <span className="text-rose-400">*</span>
               </label>
               <div className="relative">
-                <Globe className="w-3.5 h-3.5 text-gray-500 absolute left-2.5 top-2" />
+                <Globe className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-2.5" />
                 <input
                   id="inject-article-url"
                   data-testid="inject-url-input"
@@ -231,11 +231,11 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="https://finance.yahoo.com/news/..."
                   required
-                  className="w-full bg-[#000000] border border-[#262c36] rounded-[2px] pl-8 pr-2.5 py-1.5 text-xs text-gray-100 placeholder:text-gray-600 outline-none focus:border-[#ff9900]"
+                  className="w-full bg-black border border-white/[0.1] rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder:text-zinc-600 outline-none focus:border-white/30 transition-colors"
                 />
               </div>
-              <p className="text-[10px] text-gray-500 mt-1">
-                NewsPulse fetches and extracts the article headline, summary, and publisher safely on the server, falling back cleanly if the target blocks automated reads.
+              <p className="text-[11px] text-zinc-500 mt-1.5">
+                Safely fetches headline, summary, and publisher on the server.
               </p>
             </div>
           )}
@@ -243,11 +243,11 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
           <div>
             <label
               htmlFor="inject-headline"
-              className="block text-[10px] font-bold text-gray-300 uppercase tracking-wider mb-1"
+              className="block text-xs font-medium text-zinc-300 mb-1.5"
             >
               {mode === 'text' ? (
                 <>
-                  Headline <span className="text-[#ff3b30]">*</span>
+                  Headline <span className="text-rose-400">*</span>
                 </>
               ) : (
                 'Headline Override (Optional)'
@@ -266,21 +266,21 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
               }
               required={mode === 'text'}
               maxLength={260}
-              className="w-full bg-[#000000] border border-[#262c36] rounded-[2px] px-2.5 py-1.5 text-xs text-gray-100 placeholder:text-gray-600 outline-none focus:border-[#ff9900]"
+              className="w-full bg-black border border-white/[0.1] rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-600 outline-none focus:border-white/30 transition-colors"
             />
           </div>
 
           <div>
             <label
               htmlFor="inject-body"
-              className="block text-[10px] font-bold text-gray-300 uppercase tracking-wider mb-1"
+              className="block text-xs font-medium text-zinc-300 mb-1.5"
             >
               {mode === 'text' ? (
                 <>
-                  Article / News Body <span className="text-[#ff3b30]">*</span>
+                  Article / News Body <span className="text-rose-400">*</span>
                 </>
               ) : (
-                'Notes / Summary Override (Optional)'
+                'Summary Override (Optional)'
               )}
             </label>
             <textarea
@@ -291,22 +291,22 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
               onChange={(e) => setBody(e.target.value)}
               placeholder={
                 mode === 'text'
-                  ? 'Paste full article text or breaking wire summary for volatility & time-series trend scoring...'
-                  : 'Optional analyst summary or context if the publisher restricts extraction...'
+                  ? 'Paste article text or wire summary for volatility & trend scoring...'
+                  : 'Optional context if publisher restricts extraction...'
               }
               required={mode === 'text'}
               maxLength={5000}
-              className="w-full bg-[#000000] border border-[#262c36] rounded-[2px] px-2.5 py-1.5 text-xs text-gray-100 placeholder:text-gray-600 outline-none focus:border-[#ff9900] resize-y"
+              className="w-full bg-black border border-white/[0.1] rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-600 outline-none focus:border-white/30 resize-y transition-colors"
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label
                 htmlFor="inject-source"
-                className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1"
+                className="block text-[11px] font-medium text-zinc-400 mb-1.5"
               >
-                Source (Optional)
+                Source
               </label>
               <input
                 id="inject-source"
@@ -316,27 +316,27 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
                 onChange={(e) => setSource(e.target.value)}
                 placeholder={DEFAULT_MANUAL_SOURCE}
                 maxLength={80}
-                className="w-full bg-[#000000] border border-[#262c36] rounded-[2px] px-2 py-1.5 text-[11px] text-gray-100 placeholder:text-gray-600 outline-none focus:border-[#ff9900]"
+                className="w-full bg-black border border-white/[0.1] rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-600 outline-none focus:border-white/30 transition-colors"
               />
             </div>
 
             <div>
               <label
                 htmlFor="inject-sector"
-                className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1"
+                className="block text-[11px] font-medium text-zinc-400 mb-1.5"
               >
-                Sector Tag (Optional)
+                Sector Tag
               </label>
               <select
                 id="inject-sector"
                 data-testid="inject-sector-select"
                 value={sector}
                 onChange={(e) => setSector(e.target.value)}
-                className="w-full bg-[#000000] border border-[#262c36] rounded-[2px] px-2 py-1.5 text-[11px] text-gray-100 outline-none focus:border-[#ff9900] cursor-pointer"
+                className="w-full bg-black border border-white/[0.1] rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-white/30 cursor-pointer transition-colors"
               >
-                <option value="">Auto-Detect Sector</option>
+                <option value="" className="bg-[#0a0a0a]">Auto-detect</option>
                 {MANUAL_SECTOR_OPTIONS.map((sec) => (
-                  <option key={sec} value={sec} className="bg-[#0f1216] text-gray-200">
+                  <option key={sec} value={sec} className="bg-[#0a0a0a] text-zinc-200">
                     {sec}
                   </option>
                 ))}
@@ -346,9 +346,9 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
             <div>
               <label
                 htmlFor="inject-tickers"
-                className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1"
+                className="block text-[11px] font-medium text-zinc-400 mb-1.5"
               >
-                Tickers (Optional)
+                Tickers
               </label>
               <input
                 id="inject-tickers"
@@ -358,15 +358,15 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
                 onChange={(e) => setTickers(e.target.value)}
                 placeholder="NVDA, TSLA, SPY"
                 maxLength={60}
-                className="w-full bg-[#000000] border border-[#262c36] rounded-[2px] px-2 py-1.5 text-[11px] font-mono uppercase text-gray-100 placeholder:text-gray-600 placeholder:normal-case outline-none focus:border-[#ff9900]"
+                className="w-full bg-black border border-white/[0.1] rounded-xl px-3 py-2 text-xs font-mono uppercase text-white placeholder:text-zinc-600 placeholder:normal-case outline-none focus:border-white/30 transition-colors"
               />
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[#262c36] flex items-center justify-between gap-2">
-            <span className="text-[10px] text-gray-500 flex items-center gap-1">
-              <Zap className="w-3 h-3 text-[#ff9900]" />
-              Runs real volatility, ticker, &amp; time-series alignment scoring
+          <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[11px] text-zinc-500 flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 text-indigo-400" />
+              Runs volatility, ticker, &amp; time-series scoring
             </span>
 
             <div className="flex items-center gap-2">
@@ -374,25 +374,25 @@ export const InjectNewsModal: React.FC<InjectNewsModalProps> = ({
                 type="button"
                 onClick={handleClose}
                 disabled={isSubmitting}
-                className="px-3 py-1.5 rounded-[2px] bg-[#14181f] hover:bg-[#1a2029] text-gray-300 border border-[#262c36] text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 border border-white/[0.08] text-xs font-medium cursor-pointer disabled:opacity-50 transition-colors"
               >
-                CANCEL
+                Cancel
               </button>
               <button
                 type="submit"
                 data-testid="inject-submit-button"
                 disabled={isSubmitting}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-[2px] bg-[#ff9900] hover:bg-[#ffb000] text-black font-bold text-[11px] cursor-pointer disabled:opacity-60"
+                className="flex items-center gap-1.5 px-5 py-2 rounded-full bg-white hover:bg-zinc-200 text-black font-medium text-xs cursor-pointer disabled:opacity-60 transition-colors"
               >
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>SCORING &amp; ANALYZING...</span>
+                    <span>Scoring...</span>
                   </>
                 ) : (
                   <>
                     <FilePlus2 className="w-3.5 h-3.5" />
-                    <span>INJECT &amp; SCORE</span>
+                    <span>Inject &amp; Score</span>
                   </>
                 )}
               </button>

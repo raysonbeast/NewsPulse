@@ -79,28 +79,28 @@ function formatPrice(stock: StockTicker): string {
 
 function getSignalBadgeClass(action: TradeAction): string {
   if (action === 'STRONG BUY') {
-    return 'bg-[#00c805] text-black border border-[#00c805]';
+    return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
   }
   if (action === 'BUY') {
-    return 'bg-[#00c805]/15 text-[#22c55e] border border-[#00c805]/40';
+    return 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
   }
   if (action === 'STRONG SHORT') {
-    return 'bg-[#ff3b30] text-white border border-[#ff3b30]';
+    return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
   }
   if (action === 'SHORT') {
-    return 'bg-[#ff3b30]/15 text-[#ef4444] border border-[#ff3b30]/40';
+    return 'bg-rose-500/10 text-rose-400 border border-rose-500/20';
   }
-  return 'bg-[#14181f] text-gray-300 border border-[#262c36]';
+  return 'bg-white/[0.04] text-zinc-400 border border-white/[0.08]';
 }
 
 function getQuoteStatusDot(stock: StockTicker): { colorClass: string; label: string } {
   if (!stock.hasRealQuote || stock.price <= 0) {
-    return { colorClass: 'bg-gray-600', label: 'UNLOADED' };
+    return { colorClass: 'bg-zinc-700', label: 'UNLOADED' };
   }
   if (stock.dataStatus === 'LIVE') {
-    return { colorClass: 'bg-[#22c55e]', label: 'LIVE' };
+    return { colorClass: 'bg-emerald-400', label: 'LIVE' };
   }
-  return { colorClass: 'bg-[#f59e0b]', label: 'CACHED' };
+  return { colorClass: 'bg-amber-400', label: 'CACHED' };
 }
 
 export const SectorsView: React.FC<SectorsViewProps> = ({
@@ -121,7 +121,6 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
   const [activeBucket, setActiveBucket] = useState<'ALL' | SectorBucketId>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Global sort + per-sector overrides (clearing overrides whenever global sort changes)
   const [globalSort, setGlobalSort] = useState<{ key: SectorSortKey; dir: SortDirection }>({
     key: 'changePct',
     dir: 'desc',
@@ -130,14 +129,10 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
     Partial<Record<SectorBucketId, { key: SectorSortKey; dir: SortDirection }>>
   >({});
 
-  // Collapsible and Show-All pagination state per sector
   const [collapsedSectors, setCollapsedSectors] = useState<Record<string, boolean>>({});
   const [expandedRowsSectors, setExpandedRowsSectors] = useState<Record<string, boolean>>({});
-
-  // Expandable 14D stochastic model detail drawer per ticker
   const [openModelSymbol, setOpenModelSymbol] = useState<string | null>(null);
 
-  // Merge strictly trailing 14-day news from live feed + server DB history (zero synthetic news)
   const mergedNews14d = useMemo(() => {
     const nowMs = Date.now();
     const byId = new Map<string, HistoricalNewsSignalInput>();
@@ -174,7 +169,6 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
     return filterTrailing14Days(Array.from(byId.values()), nowMs);
   }, [historyNewsSignals, liveNewsList]);
 
-  // Base 561-ticker sector grouping
   const rawSectorGroups = useMemo(
     () =>
       groupStocksIntoSectors({
@@ -187,7 +181,6 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
     [tapeStocks, watchlistSymbols, quotesBySymbol]
   );
 
-  // Index 14D news by symbol once for fast O(N) computation across all 561 tickers
   const signalModelsBySymbol = useMemo(() => {
     const nowMs = Date.now();
     const newsBySymbol = new Map<string, HistoricalNewsSignalInput[]>();
@@ -228,7 +221,6 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
     return models;
   }, [rawSectorGroups, mergedNews14d, historyPricePointsBySymbol]);
 
-  // Re-group with unified 14D stochastic signals so sector BUY/HOLD/SHORT tallies match rows
   const sectorGroups = useMemo(
     () =>
       groupStocksIntoSectors({
@@ -305,7 +297,6 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
         ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
         : { key, dir: defaultDir }
     );
-    // Clear per-sector overrides so global sort applies uniformly across all 8 sectors
     setSectorSortOverrides({});
   };
 
@@ -328,7 +319,6 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
   const toggleCollapseSector = (sectorId: SectorBucketId) => {
     setCollapsedSectors((prev) => {
       const nextCollapsed = !prev[sectorId];
-      // Trigger on-demand live batch fetch when expanding a sector
       if (!nextCollapsed && onLoadSectorQuotes) {
         const group = sectorGroups.find((g) => g.definition.id === sectorId);
         if (group) {
@@ -346,7 +336,6 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
     setExpandedRowsSectors((prev) => {
       const willShowAll = !prev[sectorId];
       if (willShowAll && onLoadSectorQuotes) {
-        // Load unquoted symbols inside this sector in background (parent batches <= 24)
         const unquoted = stocks
           .filter((s) => !s.hasRealQuote || s.price <= 0)
           .slice(0, 48)
@@ -365,12 +354,12 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
     colKey: SectorSortKey
   ) => {
     if (activeKey !== colKey) {
-      return <ArrowUpDown className="w-2.5 h-2.5 text-gray-600 inline ml-0.5 shrink-0" />;
+      return <ArrowUpDown className="w-3 h-3 text-zinc-600 inline ml-1 shrink-0" />;
     }
     return dir === 'asc' ? (
-      <ArrowUp className="w-2.5 h-2.5 text-[#ff9900] inline ml-0.5 shrink-0" />
+      <ArrowUp className="w-3 h-3 text-white inline ml-1 shrink-0" />
     ) : (
-      <ArrowDown className="w-2.5 h-2.5 text-[#ff9900] inline ml-0.5 shrink-0" />
+      <ArrowDown className="w-3 h-3 text-white inline ml-1 shrink-0" />
     );
   };
 
@@ -378,41 +367,41 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
     const modeBadge =
       model.mode === 'NEWS_AND_PRICE'
         ? {
-            label: '14D NEWS + PRICE',
-            cls: 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/40',
+            label: '14D News + Price',
+            cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/25',
           }
         : model.mode === 'PRICE_ONLY'
         ? {
-            label: 'PRICE TREND ONLY',
-            cls: 'bg-[#ff9900]/15 text-[#ffb000] border-[#ff9900]/40',
+            label: 'Price Trend Only',
+            cls: 'bg-white/[0.06] text-zinc-300 border-white/[0.12]',
           }
         : {
-            label: 'INSUFFICIENT 14D DATA',
-            cls: 'bg-[#14181f] text-gray-400 border-[#262c36]',
+            label: 'Insufficient 14D Data',
+            cls: 'bg-white/[0.04] text-zinc-500 border-white/[0.08]',
           };
 
     return (
-      <tr className="bg-[#08090a] border-b border-[#262c36]">
-        <td colSpan={5} className="px-3 py-2.5">
+      <tr className="bg-black/60 border-b border-white/[0.06]">
+        <td colSpan={5} className="px-4 py-3">
           <div
             data-testid={`model-detail-${stock.symbol}`}
-            className="bg-[#0f1216] border border-[#262c36] rounded-[2px] p-2.5 flex flex-col gap-2"
+            className="bg-[#111111] border border-white/[0.08] rounded-xl p-4 flex flex-col gap-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 text-[#ff9900]" />
-                <span className="text-[10px] font-mono font-bold text-[#ffb000]">
-                  {stock.symbol} &middot; 14D QUANT MODEL
+              <div className="flex flex-wrap items-center gap-2">
+                <Activity className="w-3.5 h-3.5 text-indigo-400" />
+                <span className="text-xs font-mono font-semibold text-white">
+                  {stock.symbol} · 14D Quant Model
                 </span>
                 <span
-                  className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-[2px] border ${modeBadge.cls}`}
+                  className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${modeBadge.cls}`}
                 >
                   {modeBadge.label}
                 </span>
                 {model.hasConflictingNews && (
-                  <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-[2px] border bg-[#f59e0b]/15 text-[#f59e0b] border-[#f59e0b]/40 inline-flex items-center gap-1">
-                    <AlertTriangle className="w-2.5 h-2.5" />
-                    CONFLICT RESOLVED
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border bg-amber-500/10 text-amber-300 border-amber-500/25 inline-flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" />
+                    Conflict Resolved
                   </span>
                 )}
               </div>
@@ -422,52 +411,52 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
                   e.stopPropagation();
                   setOpenModelSymbol(null);
                 }}
-                className="text-gray-500 hover:text-gray-200 p-0.5 cursor-pointer"
+                className="text-zinc-500 hover:text-white p-1 rounded-full hover:bg-white/[0.06] cursor-pointer transition-colors"
                 aria-label={`Close ${stock.symbol} model breakdown`}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono tabular-nums">
-              <div className="bg-[#08090a] border border-[#262c36] rounded-[2px] px-2 py-1.5">
-                <span className="text-[9px] text-gray-500 block">14D NEWS COUNT</span>
-                <span className="text-gray-100 font-bold">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono tabular-nums">
+              <div className="bg-black/50 border border-white/[0.06] rounded-xl px-3 py-2.5">
+                <span className="text-[10px] text-zinc-500 block mb-0.5">14D News Count</span>
+                <span className="text-white font-semibold">
                   {model.newsCount14d}{' '}
-                  <span className="text-[9px] font-normal text-gray-400">
+                  <span className="text-[10px] font-normal text-zinc-500">
                     ({model.bullishNewsCount}B/{model.bearishNewsCount}S/{model.neutralNewsCount}N)
                   </span>
                 </span>
               </div>
 
-              <div className="bg-[#08090a] border border-[#262c36] rounded-[2px] px-2 py-1.5">
-                <span className="text-[9px] text-gray-500 block">EMA SENT. DRIFT</span>
+              <div className="bg-black/50 border border-white/[0.06] rounded-xl px-3 py-2.5">
+                <span className="text-[10px] text-zinc-500 block mb-0.5">EMA Sent. Drift</span>
                 <span
-                  className={`font-bold ${
+                  className={`font-semibold ${
                     model.emaSentimentDrift > 0.05
-                      ? 'text-[#22c55e]'
+                      ? 'text-emerald-400'
                       : model.emaSentimentDrift < -0.05
-                      ? 'text-[#ef4444]'
-                      : 'text-gray-300'
+                      ? 'text-rose-400'
+                      : 'text-zinc-200'
                   }`}
                 >
                   {model.emaSentimentDrift >= 0 ? '+' : ''}
                   {model.emaSentimentDrift.toFixed(2)}{' '}
-                  <span className="text-[9px] font-normal text-gray-500">
-                    (disp {model.sentimentDispersion.toFixed(2)})
+                  <span className="text-[10px] font-normal text-zinc-500">
+                    (d {model.sentimentDispersion.toFixed(2)})
                   </span>
                 </span>
               </div>
 
-              <div className="bg-[#08090a] border border-[#262c36] rounded-[2px] px-2 py-1.5">
-                <span className="text-[9px] text-gray-500 block">GBM 5D P(UP)</span>
+              <div className="bg-black/50 border border-white/[0.06] rounded-xl px-3 py-2.5">
+                <span className="text-[10px] text-zinc-500 block mb-0.5">GBM 5D P(Up)</span>
                 <span
-                  className={`font-bold ${
+                  className={`font-semibold ${
                     model.stochasticUpProbability >= 55
-                      ? 'text-[#22c55e]'
+                      ? 'text-emerald-400'
                       : model.stochasticUpProbability <= 45
-                      ? 'text-[#ef4444]'
-                      : 'text-gray-300'
+                      ? 'text-rose-400'
+                      : 'text-zinc-200'
                   }`}
                 >
                   {model.mode === 'INSUFFICIENT_DATA'
@@ -476,16 +465,16 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
                 </span>
               </div>
 
-              <div className="bg-[#08090a] border border-[#262c36] rounded-[2px] px-2 py-1.5">
-                <span className="text-[9px] text-gray-500 block">EXP. 5D DRIFT / σ</span>
-                <span className="text-gray-100 font-bold">
+              <div className="bg-black/50 border border-white/[0.06] rounded-xl px-3 py-2.5">
+                <span className="text-[10px] text-zinc-500 block mb-0.5">Exp. 5D Drift / σ</span>
+                <span className="text-white font-semibold">
                   {model.stochasticDriftPct === null
                     ? 'N/A'
                     : `${model.stochasticDriftPct >= 0 ? '+' : ''}${model.stochasticDriftPct.toFixed(
                         2
                       )}%`}
                   {model.stochasticVolatilityPct !== null && (
-                    <span className="text-[9px] font-normal text-gray-500 ml-1">
+                    <span className="text-[10px] font-normal text-zinc-500 ml-1">
                       σ {model.stochasticVolatilityPct.toFixed(1)}%
                     </span>
                   )}
@@ -493,11 +482,11 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-400">
-              <p className="min-w-0 leading-snug">{model.rationale}</p>
-              <span className="text-[9px] font-mono text-gray-500 shrink-0 tabular-nums">
-                WINDOW: 14D STRICT &middot; PTS: {model.pricePointCount14d} &middot; SCORE:{' '}
-                <strong className="text-gray-300">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+              <p className="min-w-0 leading-relaxed">{model.rationale}</p>
+              <span className="text-[10px] font-mono text-zinc-500 shrink-0 tabular-nums">
+                14D window · {model.pricePointCount14d} pts · score{' '}
+                <strong className="text-zinc-200">
                   {model.compositeScore >= 0 ? '+' : ''}
                   {model.compositeScore.toFixed(1)}
                 </strong>
@@ -530,54 +519,51 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
       <section
         key={definition.id}
         data-testid={`sector-card-${definition.id}`}
-        className="bg-[#0f1216] border border-[#262c36] rounded-[2px] flex flex-col overflow-hidden"
+        className="bg-[#0a0a0a] border border-white/[0.08] hover:border-white/[0.14] rounded-2xl flex flex-col overflow-hidden transition-colors"
       >
         {/* Sector Header */}
-        <div
-          className="px-3 py-2 bg-[#08090a] border-b border-[#262c36] flex flex-wrap items-start justify-between gap-2"
-          style={{ borderTop: `2px solid ${definition.accentHex}` }}
-        >
+        <div className="px-5 py-4 border-b border-white/[0.06] flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => toggleCollapseSector(definition.id)}
-                className="flex items-center gap-1 text-left cursor-pointer group"
+                className="flex items-center gap-1.5 text-left cursor-pointer group"
                 aria-expanded={!isCollapsed}
                 aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${definition.label}`}
               >
                 {isCollapsed ? (
-                  <ChevronRight className="w-3.5 h-3.5 text-gray-500 group-hover:text-[#ff9900] shrink-0" />
+                  <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white shrink-0 transition-colors" />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-gray-500 group-hover:text-[#ff9900] shrink-0" />
+                  <ChevronDown className="w-4 h-4 text-zinc-500 group-hover:text-white shrink-0 transition-colors" />
                 )}
-                <h2 className="text-xs sm:text-sm font-bold text-gray-100 uppercase tracking-wider group-hover:text-[#ffb000] transition-colors">
+                <h2 className="text-sm font-semibold text-white tracking-tight group-hover:text-indigo-300 transition-colors">
                   {definition.label}
                 </h2>
               </button>
-              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#14181f] border border-[#262c36] text-[10px] font-mono text-gray-400 tabular-nums">
-                {stocks.length} TICKERS
+              <span className="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10px] font-mono text-zinc-400 tabular-nums">
+                {stocks.length}
               </span>
               {isOverridden && (
-                <span className="px-1 py-0.5 rounded-[2px] bg-[#ff9900]/10 border border-[#ff9900]/40 text-[9px] font-mono text-[#ffb000]">
-                  CUSTOM SORT
+                <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-400/25 text-[10px] font-mono text-indigo-300">
+                  Custom sort
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-gray-500 mt-0.5 pl-4">{definition.description}</p>
+            <p className="text-xs text-zinc-500 mt-1 pl-5">{definition.description}</p>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
-            <div className="bg-[#14181f] border border-[#262c36] rounded-[2px] px-2 py-1 text-right">
-              <span className="text-[9px] text-gray-500 font-semibold block">AVG Δ%</span>
+          <div className="flex items-center gap-2 shrink-0 tabular-nums">
+            <div className="bg-[#111111] border border-white/[0.08] rounded-xl px-3 py-1.5 text-right">
+              <span className="text-[10px] text-zinc-500 block">Avg Δ%</span>
               <span
                 data-testid={`sector-avg-${definition.id}`}
-                className={`text-xs font-mono font-bold ${
+                className={`text-xs font-mono font-semibold ${
                   avgChangePct === null
-                    ? 'text-gray-500'
+                    ? 'text-zinc-500'
                     : avgPositive
-                    ? 'text-[#22c55e]'
-                    : 'text-[#ef4444]'
+                    ? 'text-emerald-400'
+                    : 'text-rose-400'
                 }`}
               >
                 {avgChangePct === null
@@ -590,24 +576,24 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
               type="button"
               disabled={!topMover}
               onClick={() => topMover && onSelectStock(topMover.symbol)}
-              className="bg-[#14181f] border border-[#262c36] hover:border-[#ff9900] disabled:opacity-60 disabled:hover:border-[#262c36] rounded-[2px] px-2 py-1 text-right transition-colors cursor-pointer disabled:cursor-default"
+              className="bg-[#111111] border border-white/[0.08] hover:border-white/[0.2] disabled:opacity-60 rounded-xl px-3 py-1.5 text-right transition-colors cursor-pointer disabled:cursor-default"
               title={
                 topMover
                   ? `Open ${topMover.symbol} chart (top mover across all ${quotedCount} quoted tickers)`
                   : 'Awaiting live quotes to compute top mover'
               }
             >
-              <span className="text-[9px] text-gray-500 font-semibold block">TOP MOVER</span>
+              <span className="text-[10px] text-zinc-500 block">Top Mover</span>
               {topMover ? (
-                <span className="text-xs font-mono font-bold flex items-center gap-1 text-[#ffb000]">
+                <span className="text-xs font-mono font-semibold flex items-center gap-1.5 text-white">
                   <span>{topMover.symbol}</span>
-                  <span className={topMover.changePct >= 0 ? 'text-[#22c55e]' : 'text-[#ef4444]'}>
+                  <span className={topMover.changePct >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
                     {topMover.changePct >= 0 ? '+' : ''}
                     {topMover.changePct.toFixed(2)}%
                   </span>
                 </span>
               ) : (
-                <span className="text-xs font-mono font-bold text-gray-500">N/A</span>
+                <span className="text-xs font-mono text-zinc-500">N/A</span>
               )}
             </button>
 
@@ -624,11 +610,11 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
                   )
                 }
                 disabled={isRefreshing}
-                className="hidden sm:flex items-center gap-1 bg-[#14181f] hover:bg-[#1a2029] border border-[#262c36] hover:border-[#ff9900] rounded-[2px] px-2 py-2 text-[9px] font-mono font-bold text-gray-300 hover:text-[#ffb000] transition-colors cursor-pointer disabled:opacity-50"
+                className="hidden sm:flex items-center gap-1.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] hover:border-white/[0.16] rounded-full px-3 py-2 text-[11px] font-mono text-zinc-300 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
                 title={`Fetch next batch of up to 24 quotes in ${definition.label}`}
               >
                 <Database className="w-3 h-3" />
-                <span>LOAD +{Math.min(24, unquotedCount)}</span>
+                <span>+{Math.min(24, unquotedCount)}</span>
               </button>
             )}
           </div>
@@ -640,55 +626,55 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
             <div className="overflow-x-auto flex-1">
               <table className="w-full text-left border-collapse text-xs tabular-nums">
                 <thead>
-                  <tr className="bg-[#08090a]/60 border-b border-[#262c36] text-[10px] font-mono text-gray-500 uppercase tracking-wider">
-                    <th className="py-1.5 px-3 font-semibold">
+                  <tr className="bg-black/40 border-b border-white/[0.06] text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
+                    <th className="py-2.5 px-4 font-medium">
                       <button
                         type="button"
                         onClick={() => handleSectorColumnSort(definition.id, 'ticker')}
-                        className="hover:text-[#ffb000] cursor-pointer inline-flex items-center uppercase"
+                        className="hover:text-white cursor-pointer inline-flex items-center uppercase transition-colors"
                       >
                         Ticker {renderSortIcon(sortCfg.key, sortCfg.dir, 'ticker')}
                       </button>
                     </th>
-                    <th className="hidden sm:table-cell py-1.5 px-2 font-semibold">
+                    <th className="hidden sm:table-cell py-2.5 px-2 font-medium">
                       <button
                         type="button"
                         onClick={() => handleSectorColumnSort(definition.id, 'exchange')}
-                        className="hover:text-[#ffb000] cursor-pointer inline-flex items-center uppercase"
+                        className="hover:text-white cursor-pointer inline-flex items-center uppercase transition-colors"
                       >
                         Exch {renderSortIcon(sortCfg.key, sortCfg.dir, 'exchange')}
                       </button>
                     </th>
-                    <th className="py-1.5 px-2 font-semibold text-right">
+                    <th className="py-2.5 px-2 font-medium text-right">
                       <button
                         type="button"
                         onClick={() => handleSectorColumnSort(definition.id, 'price')}
-                        className="hover:text-[#ffb000] cursor-pointer inline-flex items-center uppercase ml-auto"
+                        className="hover:text-white cursor-pointer inline-flex items-center uppercase ml-auto transition-colors"
                       >
                         Price {renderSortIcon(sortCfg.key, sortCfg.dir, 'price')}
                       </button>
                     </th>
-                    <th className="py-1.5 px-2 font-semibold text-right">
+                    <th className="py-2.5 px-2 font-medium text-right">
                       <button
                         type="button"
                         onClick={() => handleSectorColumnSort(definition.id, 'changePct')}
-                        className="hover:text-[#ffb000] cursor-pointer inline-flex items-center uppercase ml-auto"
+                        className="hover:text-white cursor-pointer inline-flex items-center uppercase ml-auto transition-colors"
                       >
                         Day Δ% {renderSortIcon(sortCfg.key, sortCfg.dir, 'changePct')}
                       </button>
                     </th>
-                    <th className="py-1.5 px-3 font-semibold text-right">
+                    <th className="py-2.5 px-4 font-medium text-right">
                       <button
                         type="button"
                         onClick={() => handleSectorColumnSort(definition.id, 'signal')}
-                        className="hover:text-[#ffb000] cursor-pointer inline-flex items-center uppercase ml-auto"
+                        className="hover:text-white cursor-pointer inline-flex items-center uppercase ml-auto transition-colors"
                       >
                         Signal {renderSortIcon(sortCfg.key, sortCfg.dir, 'signal')}
                       </button>
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#1c212b]">
+                <tbody className="divide-y divide-white/[0.04]">
                   {displayedStocks.map((stock) => {
                     const hasQuote = Boolean(stock.hasRealQuote && stock.price > 0);
                     const isUp = stock.changePct >= 0;
@@ -702,49 +688,49 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
                         <tr
                           onClick={() => onSelectStock(stock.symbol)}
                           className={`transition-colors cursor-pointer group ${
-                            isSelected ? 'bg-[#ff9900]/10' : 'hover:bg-[#14181f]'
+                            isSelected ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'
                           }`}
                         >
-                          <td className="py-1.5 px-3">
+                          <td className="py-2.5 px-4">
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onSelectStock(stock.symbol);
                               }}
-                              className="text-left flex items-center gap-1.5 min-w-0 cursor-pointer"
+                              className="text-left flex items-center gap-2 min-w-0 cursor-pointer"
                               aria-label={`Open ${stock.symbol} ${stock.name} chart`}
                             >
                               <span
                                 className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDot.colorClass}`}
                                 title={`Quote status: ${statusDot.label}`}
                               />
-                              <span className="font-mono font-bold text-[#ffb000] group-hover:underline">
+                              <span className="font-mono font-semibold text-white group-hover:text-indigo-300 transition-colors">
                                 {stock.symbol}
                               </span>
-                              <span className="hidden sm:inline text-[11px] text-gray-400 truncate max-w-[120px] md:max-w-[170px]">
+                              <span className="hidden sm:inline text-xs text-zinc-500 truncate max-w-[130px] md:max-w-[180px]">
                                 {stock.name}
                               </span>
-                              <ArrowUpRight className="w-3 h-3 text-gray-600 group-hover:text-[#ff9900] shrink-0" />
+                              <ArrowUpRight className="w-3 h-3 text-zinc-600 group-hover:text-zinc-300 shrink-0 transition-colors" />
                             </button>
                           </td>
-                          <td className="hidden sm:table-cell py-1.5 px-2">
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-[2px] bg-[#08090a] border border-[#262c36] text-gray-400">
+                          <td className="hidden sm:table-cell py-2.5 px-2">
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.07] text-zinc-400">
                               {stock.exchange}
                             </span>
                           </td>
-                          <td className="py-1.5 px-2 text-right font-mono font-semibold text-gray-100 whitespace-nowrap">
-                            <span className={hasQuote ? '' : 'text-gray-500'}>
+                          <td className="py-2.5 px-2 text-right font-mono font-medium text-zinc-100 whitespace-nowrap">
+                            <span className={hasQuote ? '' : 'text-zinc-600'}>
                               {formatPrice(stock)}
                             </span>
                           </td>
                           <td
-                            className={`py-1.5 px-2 text-right font-mono font-bold whitespace-nowrap ${
+                            className={`py-2.5 px-2 text-right font-mono font-medium whitespace-nowrap ${
                               !hasQuote
-                                ? 'text-gray-500'
+                                ? 'text-zinc-600'
                                 : isUp
-                                ? 'text-[#22c55e]'
-                                : 'text-[#ef4444]'
+                                ? 'text-emerald-400'
+                                : 'text-rose-400'
                             }`}
                           >
                             {hasQuote ? (
@@ -761,10 +747,10 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
                               '—'
                             )}
                           </td>
-                          <td className="py-1.5 px-3 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center justify-end gap-1">
+                          <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1.5">
                               <span
-                                className={`inline-block text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-[2px] whitespace-nowrap ${getSignalBadgeClass(
+                                className={`inline-block text-[10px] font-mono font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${getSignalBadgeClass(
                                   stock.algoSignal
                                 )}`}
                               >
@@ -785,14 +771,14 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
                                   aria-expanded={isModelOpen}
                                   aria-label={`Inspect 14-day stochastic model for ${stock.symbol}`}
                                   title={model.rationale}
-                                  className={`px-1 py-0.5 rounded-[2px] text-[9px] font-mono border transition-colors cursor-pointer inline-flex items-center gap-0.5 ${
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono border transition-colors cursor-pointer inline-flex items-center gap-0.5 ${
                                     isModelOpen
-                                      ? 'bg-[#ff9900] text-black border-[#ff9900] font-bold'
+                                      ? 'bg-white text-black border-white font-semibold'
                                       : model.hasConflictingNews
-                                      ? 'bg-[#f59e0b]/15 text-[#f59e0b] border-[#f59e0b]/40 hover:border-[#ff9900]'
+                                      ? 'bg-amber-500/10 text-amber-300 border-amber-500/25 hover:border-amber-400/50'
                                       : model.mode === 'NEWS_AND_PRICE'
-                                      ? 'bg-[#38bdf8]/10 text-[#38bdf8] border-[#38bdf8]/35 hover:border-[#38bdf8]'
-                                      : 'bg-[#08090a] text-gray-400 border-[#262c36] hover:border-gray-400'
+                                      ? 'bg-indigo-500/10 text-indigo-300 border-indigo-400/25 hover:border-indigo-400/50'
+                                      : 'bg-white/[0.03] text-zinc-500 border-white/[0.08] hover:text-zinc-200 hover:border-white/20'
                                   }`}
                                 >
                                   {model.mode === 'INSUFFICIENT_DATA'
@@ -813,27 +799,27 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
               </table>
             </div>
 
-            {/* Compact Footer Summary + Show All / Collapse Toggle */}
-            <div className="px-3 py-1.5 bg-[#08090a] border-t border-[#262c36] flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-gray-500 tabular-nums">
-              <div className="flex items-center gap-2.5">
+            {/* Footer Summary + Show All Toggle */}
+            <div className="px-5 py-3 bg-black/30 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-500 tabular-nums">
+              <div className="flex items-center gap-3">
                 <span>
-                  QUOTED: <strong className="text-gray-300">{quotedCount}/{stocks.length}</strong>
+                  Quoted <strong className="text-zinc-300">{quotedCount}/{stocks.length}</strong>
                 </span>
                 {hasMoreRows && (
                   <button
                     type="button"
                     data-testid={`sector-toggle-rows-${definition.id}`}
                     onClick={() => toggleShowAllRows(definition.id, stocks)}
-                    className="px-1.5 py-0.5 rounded-[2px] bg-[#14181f] hover:bg-[#1a2029] border border-[#262c36] hover:border-[#ff9900] text-[#ffb000] font-bold transition-colors cursor-pointer"
+                    className="px-3 py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 text-[11px] font-sans font-medium transition-colors cursor-pointer"
                   >
-                    {showAllRows ? `SHOW TOP ${DEFAULT_VISIBLE_ROWS}` : `SHOW ALL (${stocks.length})`}
+                    {showAllRows ? `Show top ${DEFAULT_VISIBLE_ROWS}` : `Show all (${stocks.length})`}
                   </button>
                 )}
               </div>
-              <div className="flex items-center gap-2.5">
-                <span className="text-[#22c55e]">BUY {group.bullishCount}</span>
-                <span className="text-gray-400">HOLD {group.holdCount}</span>
-                <span className="text-[#ef4444]">SHORT {group.bearishCount}</span>
+              <div className="flex items-center gap-3">
+                <span className="text-emerald-400">Buy {group.bullishCount}</span>
+                <span className="text-zinc-500">Hold {group.holdCount}</span>
+                <span className="text-rose-400">Short {group.bearishCount}</span>
               </div>
             </div>
           </>
@@ -843,67 +829,63 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-3 pb-4">
+    <div className="flex flex-col gap-5 pb-6">
       {/* Header Control Bar */}
-      <div className="bg-[#0f1216] border border-[#262c36] rounded-[2px] px-3 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-          <div className="p-1.5 rounded-[2px] bg-[#ff9900]/10 text-[#ff9900] border border-[#ff9900]/40 shrink-0 mt-0.5 sm:mt-0">
+      <div className="bg-[#0a0a0a] border border-white/[0.08] rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-white/[0.04] text-indigo-300 border border-white/[0.08] flex items-center justify-center shrink-0">
             <Layers className="w-4 h-4" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-sm font-bold text-[#ff9900] uppercase tracking-wider">
+              <h1 className="text-lg font-semibold text-white tracking-tight">
                 Sector Breakdown Matrix
               </h1>
-              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#14181f] border border-[#262c36] text-[10px] font-mono text-[#ffb000] tabular-nums">
-                8 SECTORS &middot; {overviewStats.totalTickers} TICKERS
+              <span className="px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px] font-mono text-zinc-300 tabular-nums">
+                8 sectors · {overviewStats.totalTickers} tickers
               </span>
-              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#14181f] border border-[#262c36] text-[10px] font-mono text-gray-300 tabular-nums">
-                {overviewStats.totalQuoted}/{overviewStats.totalTickers} QUOTED
+              <span className="px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px] font-mono text-zinc-400 tabular-nums">
+                {overviewStats.totalQuoted}/{overviewStats.totalTickers} quoted
               </span>
               <span
-                className="px-1.5 py-0.5 rounded-[2px] bg-[#38bdf8]/10 border border-[#38bdf8]/35 text-[10px] font-mono text-[#38bdf8] tabular-nums"
+                className="px-2.5 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-400/20 text-[11px] font-mono text-indigo-300 tabular-nums"
                 title={
                   historyCutoffIso
                     ? `14-day strict cutoff: ${historyCutoffIso.slice(0, 10)}`
                     : 'Trailing 14-day EMA sentiment decay + GBM stochastic drift-diffusion model'
                 }
               >
-                14D QUANT &middot; {overviewStats.withNewsCount} W/ NEWS
-                {overviewStats.conflictsResolved > 0 && ` · ${overviewStats.conflictsResolved} CONFLICTS`}
+                14D quant · {overviewStats.withNewsCount} w/ news
+                {overviewStats.conflictsResolved > 0 && ` · ${overviewStats.conflictsResolved} conflicts`}
               </span>
               {batchProgressText && (
-                <span className="px-1.5 py-0.5 rounded-[2px] bg-[#ff9900]/15 border border-[#ff9900]/40 text-[10px] font-mono text-[#ffb000] tabular-nums">
+                <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[11px] font-mono text-indigo-200 tabular-nums">
                   {batchProgressText}
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-gray-400 mt-0.5">
-              Full 561-security universe grouped across 8 sectors with 14-day EMA sentiment decay &amp; stochastic drift-diffusion signals. Click any ticker for charts or its model badge for breakdown.
+            <p className="text-xs text-zinc-500 mt-1">
+              Full 561-security universe grouped across 8 sectors with 14-day EMA sentiment decay and stochastic drift-diffusion signals.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="hidden sm:flex items-center gap-2 bg-[#08090a] border border-[#262c36] rounded-[2px] px-2.5 py-1 text-[10px] font-mono tabular-nums">
-            <span className="text-[#22c55e] font-bold">
-              UP: {overviewStats.advancingSectors}
-            </span>
-            <span className="text-[#262c36]">|</span>
-            <span className="text-[#ef4444] font-bold">
-              DOWN: {overviewStats.decliningSectors}
-            </span>
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <div className="hidden sm:flex items-center gap-2.5 bg-black/50 border border-white/[0.08] rounded-full px-3.5 py-1.5 text-[11px] font-mono tabular-nums">
+            <span className="text-emerald-400">Up {overviewStats.advancingSectors}</span>
+            <span className="text-white/10">·</span>
+            <span className="text-rose-400">Down {overviewStats.decliningSectors}</span>
           </div>
 
-          <div className="relative flex-1 sm:flex-none sm:w-48">
-            <Search className="w-3 h-3 text-gray-500 absolute left-2 top-2" />
+          <div className="relative flex-1 sm:flex-none sm:w-52">
+            <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter ticker, name, sector..."
               aria-label="Filter sectors and tickers"
-              className="w-full bg-[#000000] border border-[#262c36] focus:border-[#ff9900] rounded-[2px] pl-7 pr-2 py-1 text-[11px] text-gray-100 placeholder:text-gray-500 outline-none"
+              className="w-full bg-black border border-white/[0.08] focus:border-white/25 rounded-full pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-zinc-500 outline-none transition-colors"
             />
           </div>
 
@@ -911,20 +893,18 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
             type="button"
             onClick={onRefreshQuotes}
             disabled={isRefreshing}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-[#ff9900] hover:bg-[#ffb000] text-black font-bold text-[11px] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white hover:bg-zinc-200 text-black font-medium text-xs transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>REFRESH SECTORS</span>
+            <span>Refresh Sectors</span>
           </button>
         </div>
       </div>
 
       {/* Global Sort Bar + Status Legend */}
-      <div className="bg-[#0f1216] border border-[#262c36] rounded-[2px] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
-          <span className="text-[10px] font-mono font-bold text-gray-500 uppercase tracking-wider shrink-0 mr-1">
-            SORT ALL:
-          </span>
+      <div className="bg-[#0a0a0a] border border-white/[0.08] rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto">
+          <span className="text-[11px] text-zinc-500 shrink-0 mr-1.5">Sort all</span>
           {SORT_OPTIONS.map((opt) => {
             const isActive = globalSort.key === opt.key && Object.keys(sectorSortOverrides).length === 0;
             return (
@@ -933,18 +913,18 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
                 type="button"
                 data-testid={`global-sort-${opt.key}`}
                 onClick={() => handleGlobalSortSelect(opt.key)}
-                className={`px-2 py-0.5 rounded-[2px] text-[10px] font-mono font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1 ${
+                className={`px-3 py-1 rounded-full text-xs border transition-colors whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1 ${
                   isActive
-                    ? 'bg-[#ff9900] text-black border-[#ff9900]'
-                    : 'bg-[#08090a] text-gray-300 border-[#262c36] hover:border-gray-500'
+                    ? 'bg-white text-black border-white font-medium'
+                    : 'bg-white/[0.03] text-zinc-400 border-white/[0.08] hover:text-white hover:border-white/[0.16]'
                 }`}
               >
                 <span>{opt.label}</span>
                 {isActive &&
                   (globalSort.dir === 'asc' ? (
-                    <ArrowUp className="w-2.5 h-2.5" />
+                    <ArrowUp className="w-3 h-3" />
                   ) : (
-                    <ArrowDown className="w-2.5 h-2.5" />
+                    <ArrowDown className="w-3 h-3" />
                   ))}
               </button>
             );
@@ -952,40 +932,40 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
           <button
             type="button"
             onClick={handleToggleGlobalDir}
-            className="px-2 py-0.5 rounded-[2px] text-[10px] font-mono bg-[#14181f] text-[#ffb000] border border-[#262c36] hover:border-[#ff9900] cursor-pointer whitespace-nowrap shrink-0"
+            className="px-3 py-1 rounded-full text-xs font-mono bg-white/[0.04] text-zinc-300 border border-white/[0.08] hover:text-white hover:border-white/[0.16] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             aria-label={`Toggle global sort direction (currently ${globalSort.dir})`}
           >
-            {globalSort.dir === 'asc' ? 'ASC ↑' : 'DESC ↓'}
+            {globalSort.dir === 'asc' ? 'Asc ↑' : 'Desc ↓'}
           </button>
         </div>
 
-        <div className="hidden md:flex items-center gap-3 text-[9px] font-mono text-gray-500 shrink-0">
-          <span className="inline-flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#22c55e]" /> LIVE
+        <div className="hidden md:flex items-center gap-4 text-[11px] text-zinc-500 shrink-0">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Live
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b]" /> CACHED
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" /> Cached
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-gray-600" /> UNLOADED
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-zinc-700" /> Unloaded
           </span>
-          <span className="text-[#38bdf8]">nN·% = 14D NEWS+PRICE</span>
-          <span className="text-gray-400">P·% = PRICE ONLY</span>
+          <span className="font-mono text-indigo-300">nN·% = 14D</span>
+          <span className="font-mono text-zinc-400">P·% = Price</span>
         </div>
       </div>
 
       {/* Sector Quick-Jump Filter Strip */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
         <button
           type="button"
           onClick={() => setActiveBucket('ALL')}
-          className={`px-2.5 py-1 rounded-[2px] text-[10px] font-mono font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`px-3.5 py-1.5 rounded-full text-xs border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             activeBucket === 'ALL'
-              ? 'bg-[#ff9900] text-black border-[#ff9900]'
-              : 'bg-[#0f1216] text-gray-300 border-[#262c36] hover:border-gray-500'
+              ? 'bg-white text-black border-white font-medium'
+              : 'bg-[#0a0a0a] text-zinc-400 border-white/[0.08] hover:text-white hover:border-white/[0.16]'
           }`}
         >
-          ALL SECTORS ({sectorGroups.length})
+          All Sectors ({sectorGroups.length})
         </button>
         {sectorGroups.map((group) => {
           const isActive = activeBucket === group.definition.id;
@@ -994,24 +974,24 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
               key={group.definition.id}
               type="button"
               onClick={() => setActiveBucket(group.definition.id)}
-              className={`px-2.5 py-1 rounded-[2px] text-[10px] font-mono font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+              className={`px-3.5 py-1.5 rounded-full text-xs border transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
                 isActive
-                  ? 'bg-[#ff9900] text-black border-[#ff9900]'
-                  : 'bg-[#0f1216] text-gray-300 border-[#262c36] hover:border-gray-500'
+                  ? 'bg-white text-black border-white font-medium'
+                  : 'bg-[#0a0a0a] text-zinc-400 border-white/[0.08] hover:text-white hover:border-white/[0.16]'
               }`}
             >
               <span>{group.definition.shortLabel}</span>
-              <span className={`ml-1 text-[9px] ${isActive ? 'text-black/70' : 'text-gray-500'}`}>
-                ({group.stocks.length})
+              <span className={`ml-1.5 text-[11px] font-mono ${isActive ? 'text-black/60' : 'text-zinc-500'}`}>
+                {group.stocks.length}
               </span>
               {group.avgChangePct !== null && (
                 <span
-                  className={`ml-1.5 ${
+                  className={`ml-2 font-mono text-[11px] ${
                     isActive
-                      ? 'text-black/85'
+                      ? 'text-black/80'
                       : group.avgChangePct >= 0
-                      ? 'text-[#22c55e]'
-                      : 'text-[#ef4444]'
+                      ? 'text-emerald-400'
+                      : 'text-rose-400'
                   }`}
                 >
                   {group.avgChangePct >= 0 ? '+' : ''}
@@ -1025,11 +1005,11 @@ export const SectorsView: React.FC<SectorsViewProps> = ({
 
       {/* 8-Sector Grid */}
       {visibleGroups.length === 0 ? (
-        <div className="bg-[#0f1216] border border-[#262c36] rounded-[2px] p-8 text-center text-xs text-gray-400">
+        <div className="bg-[#0a0a0a] border border-white/[0.08] rounded-2xl p-12 text-center text-sm text-zinc-500">
           No sectors or tickers match &ldquo;{searchQuery}&rdquo;.
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
           {visibleGroups.map(renderSectorCard)}
         </div>
       )}

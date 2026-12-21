@@ -316,22 +316,22 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
   const getWatchSectorBadgeStyle = (sector: CanonicalSector): { short: string; className: string } => {
     switch (sector) {
       case 'Technology & Semiconductors':
-        return { short: 'TECH / SEMI', className: 'text-[#38bdf8] border-[#38bdf8]/35 bg-[#38bdf8]/10' };
+        return { short: 'Tech / Semi', className: 'text-indigo-300 border-indigo-400/20 bg-indigo-500/[0.08]' };
       case 'Energy & Commodities':
-        return { short: 'ENERGY / CMDTY', className: 'text-[#f59e0b] border-[#f59e0b]/35 bg-[#f59e0b]/10' };
+        return { short: 'Energy', className: 'text-zinc-300 border-white/[0.1] bg-white/[0.04]' };
       case 'Automobiles & EVs':
-        return { short: 'AUTOS / EV', className: 'text-[#a78bfa] border-[#a78bfa]/35 bg-[#a78bfa]/10' };
+        return { short: 'Autos / EV', className: 'text-violet-300 border-violet-400/20 bg-violet-500/[0.08]' };
       case 'Financials & Banking':
-        return { short: 'FINANCIALS', className: 'text-[#22c55e] border-[#22c55e]/35 bg-[#22c55e]/10' };
+        return { short: 'Financials', className: 'text-zinc-300 border-white/[0.1] bg-white/[0.04]' };
       case 'Industrials & Defense':
-        return { short: 'INDUST / DEF', className: 'text-[#fb923c] border-[#fb923c]/35 bg-[#fb923c]/10' };
+        return { short: 'Industrials', className: 'text-zinc-300 border-white/[0.1] bg-white/[0.04]' };
       case 'Consumer & Retail':
-        return { short: 'CONSUMER', className: 'text-[#f472b6] border-[#f472b6]/35 bg-[#f472b6]/10' };
+        return { short: 'Consumer', className: 'text-zinc-300 border-white/[0.1] bg-white/[0.04]' };
       case 'Healthcare':
-        return { short: 'HEALTHCARE', className: 'text-[#34d399] border-[#34d399]/35 bg-[#34d399]/10' };
+        return { short: 'Healthcare', className: 'text-teal-300 border-teal-400/20 bg-teal-500/[0.08]' };
       case 'Global / Macro':
       default:
-        return { short: 'GLOBAL / MACRO', className: 'text-[#ffb000] border-[#ffb000]/35 bg-[#ffb000]/10' };
+        return { short: 'Macro', className: 'text-zinc-300 border-white/[0.1] bg-white/[0.04]' };
     }
   };
 
@@ -452,7 +452,7 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
     const width = rect.width;
     const height = rect.height;
 
-    ctx.fillStyle = '#08090a';
+    ctx.fillStyle = '#060608';
     ctx.fillRect(0, 0, width, height);
 
     const padTop = 14;
@@ -487,7 +487,7 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
     ctx.lineWidth = 1;
     for (let i = 0; i <= gridRows; i++) {
       const y = padTop + (chartHeight / gridRows) * i;
-      ctx.strokeStyle = '#1b2029';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
       ctx.beginPath();
       ctx.moveTo(padLeft, y);
       ctx.lineTo(width - padRight, y);
@@ -503,7 +503,7 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
       }
 
       const priceVal = maxPrice - (priceRange / gridRows) * i;
-      ctx.fillStyle = '#9ca3af';
+      ctx.fillStyle = '#71717a';
       ctx.font = '10px "IBM Plex Mono", monospace';
       ctx.textAlign = 'left';
       const label = priceVal >= 1000 ? priceVal.toFixed(0) : priceVal.toFixed(2);
@@ -518,13 +518,13 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
     ctx.textAlign = 'center';
     for (let i = 0; i < visibleCandles.length; i += timeTickStep) {
       const x = padLeft + i * spacing + spacing / 2;
-      ctx.strokeStyle = '#131720';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
       ctx.beginPath();
       ctx.moveTo(x, padTop);
       ctx.lineTo(x, padTop + chartHeight);
       ctx.stroke();
 
-      ctx.fillStyle = '#6b7280';
+      ctx.fillStyle = '#71717a';
       ctx.fillText(visibleCandles[i].time, x, padTop + chartHeight + 13);
     }
 
@@ -537,7 +537,7 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
         const vH = (c.volume / maxVol) * volHeight;
         const y = padTop + chartHeight - vH;
         ctx.fillStyle =
-          c.close >= c.open ? 'rgba(0, 200, 5, 0.25)' : 'rgba(255, 59, 48, 0.25)';
+          c.close >= c.open ? 'rgba(52, 211, 153, 0.22)' : 'rgba(248, 113, 113, 0.22)';
         ctx.fillRect(x - candleWidth / 2, y, candleWidth, vH);
       });
     }
@@ -551,8 +551,8 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
         const highY = padTop + chartHeight - ((c.high - minPrice) / priceRange) * chartHeight;
         const lowY = padTop + chartHeight - ((c.low - minPrice) / priceRange) * chartHeight;
 
-        ctx.strokeStyle = isUp ? '#22c55e' : '#ff3b30';
-        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = isUp ? '#34d399' : '#f87171';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(x, highY);
         ctx.lineTo(x, lowY);
@@ -560,7 +560,7 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
 
         const topY = Math.min(openY, closeY);
         const bodyH = Math.max(2, Math.abs(closeY - openY));
-        ctx.fillStyle = isUp ? '#00c805' : '#ff3b30';
+        ctx.fillStyle = isUp ? '#34d399' : '#f87171';
         ctx.fillRect(x - candleWidth / 2, topY, candleWidth, bodyH);
       });
     } else {
@@ -571,8 +571,8 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });
-      ctx.strokeStyle = '#ff9900';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#e4e4e7';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
       const lastX = padLeft + (visibleCandles.length - 1) * spacing + spacing / 2;
@@ -580,8 +580,8 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
       ctx.lineTo(padLeft + spacing / 2, padTop + chartHeight);
       ctx.closePath();
       const grad = ctx.createLinearGradient(0, padTop, 0, padTop + chartHeight);
-      grad.addColorStop(0, 'rgba(255, 153, 0, 0.24)');
-      grad.addColorStop(1, 'rgba(255, 153, 0, 0.0)');
+      grad.addColorStop(0, 'rgba(129, 140, 248, 0.20)');
+      grad.addColorStop(1, 'rgba(129, 140, 248, 0.0)');
       ctx.fillStyle = grad;
       ctx.fill();
     }
@@ -602,8 +602,8 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
         }
       });
       if (started) {
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#818cf8';
+        ctx.lineWidth = 1.4;
         ctx.stroke();
       }
     }
@@ -611,27 +611,27 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
     if (showRSI && rsiHeight > 0) {
       const rsiTop = padTop + chartHeight + xAxisHeight + 8;
 
-      ctx.strokeStyle = '#222c3d';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(padLeft, rsiTop - 4);
       ctx.lineTo(width - padRight, rsiTop - 4);
       ctx.stroke();
 
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#71717a';
       ctx.font = '9px "IBM Plex Mono", monospace';
       ctx.textAlign = 'left';
       ctx.fillText('RSI(14)', padLeft + 4, rsiTop + 7);
 
       const y70 = rsiTop + rsiHeight * 0.3;
       const y30 = rsiTop + rsiHeight * 0.7;
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.28)';
       ctx.beginPath();
       ctx.moveTo(padLeft, y70);
       ctx.lineTo(width - padRight, y70);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(34, 197, 94, 0.35)';
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.28)';
       ctx.beginPath();
       ctx.moveTo(padLeft, y30);
       ctx.lineTo(width - padRight, y30);
@@ -653,8 +653,8 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
         }
       });
       if (rsiStarted) {
-        ctx.strokeStyle = '#a855f7';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#a78bfa';
+        ctx.lineWidth = 1.4;
         ctx.stroke();
       }
     }
@@ -666,7 +666,7 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
         const isUp = (currentStock?.change ?? 0) >= 0;
         ctx.save();
         ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = isUp ? 'rgba(0, 200, 5, 0.8)' : 'rgba(255, 59, 48, 0.8)';
+        ctx.strokeStyle = isUp ? 'rgba(52, 211, 153, 0.7)' : 'rgba(248, 113, 113, 0.7)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(padLeft, currentPriceY);
@@ -676,14 +676,14 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
 
         const badgeWidth = 58;
         const badgeHeight = 16;
-        ctx.fillStyle = isUp ? '#00c805' : '#ff3b30';
+        ctx.fillStyle = isUp ? '#34d399' : '#f87171';
         ctx.fillRect(
           width - padRight + 2,
           currentPriceY - badgeHeight / 2,
           badgeWidth,
           badgeHeight
         );
-        ctx.fillStyle = isUp ? '#000000' : '#ffffff';
+        ctx.fillStyle = '#000000';
         ctx.font = 'bold 9px "IBM Plex Mono", monospace';
         ctx.textAlign = 'left';
         ctx.fillText(liveLinePrice.toFixed(2), width - padRight + 5, currentPriceY + 3.5);
@@ -758,12 +758,12 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
 
   const statusBadgeStyle =
     candlesLoading
-      ? 'text-[#ffb000] bg-[#ff9900]/10 border-[#ff9900]/40'
+      ? 'text-indigo-300 bg-indigo-500/10 border-indigo-400/25'
       : effectiveStatus === 'LIVE'
-      ? 'text-[#22c55e] bg-[#00c805]/10 border-[#00c805]/40'
+      ? 'text-emerald-300 bg-emerald-500/10 border-emerald-500/25'
       : effectiveStatus === 'LAST_CLOSE'
-      ? 'text-[#38bdf8] bg-[#38bdf8]/10 border-[#38bdf8]/40'
-      : 'text-[#ef4444] bg-[#ff3b30]/10 border-[#ff3b30]/40';
+      ? 'text-zinc-300 bg-white/[0.05] border-white/[0.12]'
+      : 'text-rose-300 bg-rose-500/10 border-rose-500/25';
 
   const formattedFetchTime = candlesFetchedAt
     ? new Date(candlesFetchedAt).toLocaleTimeString('en-US', {
@@ -773,23 +773,23 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
     : null;
 
   return (
-    <div className={`grid grid-cols-1 ${compact ? '' : 'lg:grid-cols-4'} gap-2.5 h-full`}>
+    <div className={`grid grid-cols-1 ${compact ? '' : 'lg:grid-cols-4'} gap-4 h-full`}>
       {/* Left Column: Comprehensive Global Equities Selector (shown in full Chart Station tab) */}
       {!compact && (
         <div
           data-testid="market-securities-watch"
-          className="lg:col-span-1 bg-[#0f1216] border border-[#262c36] rounded-[2px] p-2.5 flex flex-col lg:max-h-[700px] overflow-hidden"
+          className="lg:col-span-1 bg-[#0a0a0a] border border-white/[0.08] rounded-2xl p-4 flex flex-col lg:max-h-[760px] overflow-hidden"
         >
-          <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-[#262c36]">
-            <h3 className="text-xs font-bold text-[#ff9900] uppercase tracking-wider flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-[#ff9900]" />
-              Market Securities Watch
+          <div className="flex items-center justify-between mb-3 pb-3 border-b border-white/[0.06]">
+            <h3 className="text-sm font-semibold text-white tracking-tight flex items-center gap-2">
+              <Layers className="w-4 h-4 text-indigo-400" />
+              Watchlist
             </h3>
             <span
               data-testid="watch-symbol-count"
-              className="text-[10px] font-mono text-gray-300 bg-[#14181f] border border-[#262c36] px-1.5 py-0.5 rounded-[2px] shrink-0 tabular-nums"
+              className="text-[11px] font-mono text-zinc-400 bg-white/[0.04] border border-white/[0.08] px-2.5 py-0.5 rounded-full shrink-0 tabular-nums"
             >
-              {filteredUniverse.length} / {universeSymbols.length} SYMBOLS
+              {filteredUniverse.length}/{universeSymbols.length}
             </span>
           </div>
 
@@ -803,63 +803,63 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                 if (direct) onSelectStock(direct);
               }
             }}
-            className="relative mb-2"
+            className="relative mb-3"
           >
-            <Search className="w-3 h-3 text-gray-500 absolute left-2.5 top-2" />
+            <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-2.5" />
             <input
               type="text"
               aria-label="Search market securities"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Search ticker, company, or sector..."
-              className="w-full bg-[#000000] border border-[#262c36] rounded-[2px] pl-7 pr-7 py-1 text-xs text-gray-100 placeholder:text-gray-500 outline-none focus:border-[#ff9900]"
+              placeholder="Search ticker, company, sector..."
+              className="w-full bg-black border border-white/[0.08] rounded-full pl-9 pr-8 py-2 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-white/25 transition-colors"
             />
             {searchFilter && (
               <button
                 type="button"
                 aria-label="Clear market search"
                 onClick={() => setSearchFilter('')}
-                className="absolute right-2 top-1.5 text-gray-500 hover:text-white cursor-pointer"
+                className="absolute right-3 top-2.5 text-zinc-500 hover:text-white cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </form>
 
-          <div className="flex flex-wrap items-center gap-1 pb-1 mb-1.5 text-[10px]">
+          <div className="flex flex-wrap items-center gap-1.5 pb-1 mb-2.5 text-[11px]">
             {VALID_UNIVERSE_FILTERS.map((ex) => (
               <button
                 key={ex}
                 type="button"
                 data-testid={`universe-filter-${ex.replace(/[^A-Z0-9]/gi, '_')}`}
                 onClick={() => setActiveExchange(ex)}
-                className={`px-2 py-0.5 rounded-[2px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 tabular-nums ${
+                className={`px-2.5 py-1 rounded-full shrink-0 transition-colors cursor-pointer flex items-center gap-1 tabular-nums border ${
                   activeExchange === ex
-                    ? 'bg-[#ff9900] text-black font-bold border border-[#ff9900]'
-                    : 'bg-[#14181f] text-gray-300 hover:text-white border border-[#262c36]'
+                    ? 'bg-white text-black font-medium border-white'
+                    : 'bg-white/[0.03] text-zinc-400 hover:text-white border-white/[0.08] hover:border-white/[0.16]'
                 }`}
               >
                 <span>{ex}</span>
-                <span className={activeExchange === ex ? 'text-black/75 font-mono text-[9px]' : 'text-gray-500 font-mono text-[9px]'}>
+                <span className={activeExchange === ex ? 'text-black/60 font-mono text-[10px]' : 'text-zinc-500 font-mono text-[10px]'}>
                   {universeCounts[ex]}
                 </span>
               </button>
             ))}
           </div>
 
-          <div className="mb-2 flex items-center gap-1.5">
+          <div className="mb-3 flex items-center gap-1.5">
             <select
               aria-label="Filter market securities by sector"
               data-testid="watch-sector-filter"
               value={activeSector}
               onChange={(e) => setActiveSector(e.target.value as 'ALL' | CanonicalSector)}
-              className="w-full bg-[#000000] border border-[#262c36] focus:border-[#ff9900] rounded-[2px] px-2 py-1 text-[10px] font-mono text-gray-200 outline-none cursor-pointer"
+              className="w-full bg-black border border-white/[0.08] focus:border-white/25 rounded-full px-3 py-1.5 text-xs text-zinc-200 outline-none cursor-pointer transition-colors"
             >
-              <option value="ALL" className="bg-[#0f1216] text-gray-200">
-                ALL SECTORS ({universeCounts[activeExchange]})
+              <option value="ALL" className="bg-[#0a0a0a]">
+                All sectors ({universeCounts[activeExchange]})
               </option>
               {CANONICAL_SECTORS.map((sec) => (
-                <option key={sec} value={sec} className="bg-[#0f1216] text-gray-200">
+                <option key={sec} value={sec} className="bg-[#0a0a0a]">
                   {sec} ({universeSectorCounts[sec] ?? 0})
                 </option>
               ))}
@@ -869,24 +869,24 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                 type="button"
                 aria-label="Reset sector filter"
                 onClick={() => setActiveSector('ALL')}
-                className="px-1.5 py-1 rounded-[2px] bg-[#14181f] border border-[#262c36] text-[10px] font-mono text-gray-400 hover:text-white hover:border-[#ff9900] cursor-pointer shrink-0"
+                className="px-2.5 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px] text-zinc-400 hover:text-white cursor-pointer shrink-0 transition-colors"
               >
-                CLR
+                Reset
               </button>
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-1 pr-1">
+          <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
             {paginatedUniverse.items.length === 0 ? (
-              <div className="p-4 text-center text-xs text-gray-400 bg-[#08090a] border border-[#262c36] rounded-[2px] space-y-2">
-                <p>No universe matches for "{searchFilter}".</p>
+              <div className="p-6 text-center text-xs text-zinc-500 bg-black/50 border border-dashed border-white/[0.08] rounded-xl space-y-3">
+                <p>No matches for "{searchFilter}".</p>
                 {normalizeTickerInput(searchFilter) && (
                   <button
                     type="button"
                     onClick={() => onSelectStock(normalizeTickerInput(searchFilter))}
-                    className="px-2.5 py-1 rounded-[2px] bg-[#ff9900] text-black font-mono font-bold text-[11px] hover:bg-[#ffb000] cursor-pointer"
+                    className="px-4 py-1.5 rounded-full bg-white text-black font-medium text-xs hover:bg-zinc-200 cursor-pointer transition-colors"
                   >
-                    LOAD {normalizeTickerInput(searchFilter)} CHART &lt;GO&gt;
+                    Load {normalizeTickerInput(searchFilter)} →
                   </button>
                 )}
               </div>
@@ -910,32 +910,32 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                     type="button"
                     data-testid={`watch-row-${item.symbol}`}
                     onClick={() => onSelectStock(item.symbol)}
-                    className={`w-full text-left p-2 rounded-[2px] border transition-colors flex items-center justify-between gap-2 cursor-pointer tabular-nums ${
+                    className={`w-full text-left px-3 py-2.5 rounded-xl border transition-colors flex items-center justify-between gap-2 cursor-pointer tabular-nums ${
                       isSelected
-                        ? 'bg-[#14181f] border-[#ff9900] text-white'
-                        : 'bg-[#08090a] border-[#262c36] hover:border-[#4ea8de] text-gray-300'
+                        ? 'bg-white/[0.08] border-white/[0.22] text-white'
+                        : 'bg-black/40 border-white/[0.06] hover:bg-white/[0.04] hover:border-white/[0.14] text-zinc-300'
                     } ${flash === 'up' ? 'flash-up' : flash === 'down' ? 'flash-down' : ''}`}
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1 flex-wrap">
-                        <span className="font-bold text-xs text-white font-mono">{item.symbol}</span>
-                        <span className="text-[9px] px-1 py-0.2 rounded-[2px] bg-[#14181f] text-[#38bdf8] border border-[#262c36] font-mono">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-xs text-white font-mono">{item.symbol}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/[0.04] text-zinc-400 border border-white/[0.07] font-mono">
                           {item.exchange}
                         </span>
                         {item.isSp500 && (
-                          <span className="text-[8px] px-1 rounded-[2px] bg-[#ff9900]/10 text-[#ffb000] border border-[#ff9900]/30 font-mono font-bold">
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-400/20 font-mono">
                             S&amp;P
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-gray-400 truncate">{item.name}</div>
+                      <div className="text-[11px] text-zinc-500 truncate mt-0.5">{item.name}</div>
                       {(() => {
                         const secStyle = getWatchSectorBadgeStyle(item.sector);
                         return (
-                          <div className="mt-0.5 flex items-center gap-1">
+                          <div className="mt-1 flex items-center gap-1">
                             <span
                               title={item.subSector ? `${item.sector} (${item.subSector})` : item.sector}
-                              className={`text-[8px] font-mono font-semibold px-1 py-0.2 rounded-[2px] border leading-tight tracking-wide ${secStyle.className}`}
+                              className={`text-[9px] font-mono px-1.5 py-0.5 rounded-full border leading-tight ${secStyle.className}`}
                             >
                               {secStyle.short}
                             </span>
@@ -945,28 +945,28 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                     </div>
 
                     <div className="text-right shrink-0 font-mono">
-                      <div className="text-xs font-bold text-gray-100">
+                      <div className="text-xs font-semibold text-white">
                         {!hasReal
-                          ? 'N/A'
+                          ? '—'
                           : price > 1000
                           ? price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                           : price.toFixed(2)}
                       </div>
                       <div
-                        className={`text-[10px] font-bold ${
-                          !hasReal ? 'text-gray-500' : isUp ? 'text-[#22c55e]' : 'text-[#ef4444]'
+                        className={`text-[11px] font-medium ${
+                          !hasReal ? 'text-zinc-600' : isUp ? 'text-emerald-400' : 'text-rose-400'
                         }`}
                       >
-                        {hasReal ? `${isUp ? '+' : ''}${changePct.toFixed(2)}%` : 'N/A'}
+                        {hasReal ? `${isUp ? '+' : ''}${changePct.toFixed(2)}%` : '—'}
                       </div>
                       {hasReal && (
                         <span
-                          className={`text-[8px] font-bold px-1 rounded-[1px] ${
+                          className={`text-[9px] font-medium px-1.5 py-0.5 rounded-full inline-block mt-0.5 ${
                             signalLabel.includes('BUY')
-                              ? 'bg-[#00c805]/15 text-[#22c55e]'
+                              ? 'bg-emerald-500/10 text-emerald-400'
                               : signalLabel.includes('SHORT')
-                              ? 'bg-[#ff3b30]/15 text-[#ef4444]'
-                              : 'bg-[#14181f] text-gray-300'
+                              ? 'bg-rose-500/10 text-rose-400'
+                              : 'bg-white/[0.04] text-zinc-400'
                           }`}
                         >
                           {signalLabel}
@@ -982,21 +982,21 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
           {/* Pagination Footer */}
           <div
             data-testid="watch-pagination"
-            className="mt-2 pt-1.5 border-t border-[#262c36] flex items-center justify-between text-[10px] font-mono text-gray-400 tabular-nums"
+            className="mt-3 pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs font-mono text-zinc-400 tabular-nums"
           >
             <button
               type="button"
               onClick={() => setWatchPage((p) => Math.max(1, p - 1))}
               disabled={paginatedUniverse.page <= 1}
               aria-label="Previous market page"
-              className="flex items-center gap-0.5 px-2 py-0.5 rounded-[2px] bg-[#14181f] border border-[#262c36] text-gray-200 hover:border-[#ff9900] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              className="flex items-center gap-1 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-zinc-200 hover:border-white/20 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors"
             >
-              <ChevronLeft className="w-3 h-3" />
-              <span>PREV</span>
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Prev</span>
             </button>
 
-            <span className="text-gray-300">
-              PAGE <strong className="text-[#ffb000]">{paginatedUniverse.page}</strong>/{paginatedUniverse.totalPages}
+            <span className="text-[11px] text-zinc-500">
+              <strong className="text-white">{paginatedUniverse.page}</strong> / {paginatedUniverse.totalPages}
             </span>
 
             <button
@@ -1004,10 +1004,10 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
               onClick={() => setWatchPage((p) => Math.min(paginatedUniverse.totalPages, p + 1))}
               disabled={paginatedUniverse.page >= paginatedUniverse.totalPages}
               aria-label="Next market page"
-              className="flex items-center gap-0.5 px-2 py-0.5 rounded-[2px] bg-[#14181f] border border-[#262c36] text-gray-200 hover:border-[#ff9900] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              className="flex items-center gap-1 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-zinc-200 hover:border-white/20 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed transition-colors"
             >
-              <span>NEXT</span>
-              <ChevronRight className="w-3 h-3" />
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -1017,24 +1017,24 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
       <div
         className={`${
           compact ? 'col-span-1' : 'lg:col-span-3'
-        } flex flex-col gap-2 h-full min-w-0`}
+        } flex flex-col gap-4 h-full min-w-0`}
       >
         {/* Top Chart Header & Controls */}
         <div
-          className={`bg-[#0f1216] border border-[#262c36] rounded-[2px] ${
-            compact ? 'p-2 gap-1.5' : 'p-2.5 gap-2'
+          className={`bg-[#0a0a0a] border border-white/[0.08] rounded-2xl ${
+            compact ? 'p-4 gap-3' : 'p-5 gap-4'
           } flex flex-col xl:flex-row xl:items-center justify-between`}
         >
           <div className="flex items-center gap-3 min-w-0">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold text-[#ff9900] tracking-tight">
-                  {currentStock.symbol} &lt;EQUITY&gt;
+                <h2 className="text-xl font-semibold text-white tracking-tight font-mono">
+                  {currentStock.symbol}
                 </h2>
-                <span className="text-xs px-1.5 py-0.5 rounded-[2px] bg-[#14181f] border border-[#262c36] text-gray-200">
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-zinc-300">
                   {currentStock.name}
                 </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-[2px] bg-[#14181f] border border-[#262c36] text-[#4ea8de]">
+                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.07] text-zinc-400">
                   {currentStock.exchange}
                 </span>
                 {user && (
@@ -1044,24 +1044,26 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                     aria-label={
                       isWatchlisted ? `Remove ${currentStock.symbol} from watchlist` : `Save ${currentStock.symbol} to watchlist`
                     }
-                    className={`p-1 rounded-[2px] border cursor-pointer transition-colors ${
+                    className={`p-1.5 rounded-full border cursor-pointer transition-colors ${
                       isWatchlisted
-                        ? 'bg-[#ff9900]/20 border-[#ff9900] text-[#ffb000]'
-                        : 'bg-[#14181f] border-[#262c36] text-gray-400 hover:text-[#ffb000]'
+                        ? 'bg-indigo-500/20 border-indigo-400/40 text-indigo-300'
+                        : 'bg-white/[0.04] border-white/[0.08] text-zinc-400 hover:text-white'
                     }`}
                   >
-                    <Star className={`w-3.5 h-3.5 ${isWatchlisted ? 'fill-[#ffb000]' : ''}`} />
+                    <Star className={`w-3.5 h-3.5 ${isWatchlisted ? 'fill-indigo-300' : ''}`} />
                   </button>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs font-mono tabular-nums">
-                <span className="text-xl font-bold text-white whitespace-nowrap">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs font-mono tabular-nums">
+                <span className="text-2xl font-semibold text-white whitespace-nowrap tracking-tight">
                   {displayPrice !== null ? `$${displayPrice.toFixed(2)}` : 'N/A'}
                 </span>
                 {hasHeaderQuote ? (
                   <span
-                    className={`font-bold flex items-center whitespace-nowrap ${
-                      currentStock.change >= 0 ? 'text-[#22c55e]' : 'text-[#ef4444]'
+                    className={`font-medium flex items-center whitespace-nowrap px-2 py-0.5 rounded-full ${
+                      currentStock.change >= 0
+                        ? 'text-emerald-400 bg-emerald-500/10'
+                        : 'text-rose-400 bg-rose-500/10'
                     }`}
                   >
                     {currentStock.change >= 0 ? (
@@ -1074,26 +1076,27 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                     {currentStock.changePct.toFixed(2)}%)
                   </span>
                 ) : (
-                  <span className="text-gray-500 font-bold">DELTA: N/A</span>
+                  <span className="text-zinc-500">N/A</span>
                 )}
-                <span className="text-gray-400 whitespace-nowrap">
-                  Vol: {hasHeaderQuote ? currentStock.volume : 'N/A'}
+                <span className="text-zinc-500 whitespace-nowrap">
+                  Vol {hasHeaderQuote ? currentStock.volume : 'N/A'}
                 </span>
               </div>
             </div>
           </div>
 
           {/* Timeframe, Chart Mode, Indicators, and Interactive Zoom Controls */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="flex items-center bg-[#08090a] p-0.5 rounded-[2px] border border-[#262c36] text-[11px] font-mono tabular-nums">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center bg-black p-1 rounded-full border border-white/[0.08] text-[11px] font-mono tabular-nums">
               {(['1D', '5D', '1M', '6M', '1Y', '5Y'] as Timeframe[]).map((tf) => (
                 <button
                   key={tf}
+                  type="button"
                   onClick={() => setTimeframe(tf)}
-                  className={`px-2 py-0.5 rounded-[2px] transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
                     timeframe === tf
-                      ? 'bg-[#ff9900] text-black font-bold'
-                      : 'text-gray-400 hover:text-white'
+                      ? 'bg-white text-black font-semibold'
+                      : 'text-zinc-400 hover:text-white'
                   }`}
                 >
                   {tf}
@@ -1101,67 +1104,68 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
               ))}
             </div>
 
-            <div className="flex items-center bg-[#08090a] p-0.5 rounded-[2px] border border-[#262c36] text-[11px] font-mono">
+            <div className="flex items-center bg-black p-1 rounded-full border border-white/[0.08] text-[11px] font-mono">
               <button
+                type="button"
                 onClick={() => setChartType('candlestick')}
-                className={`px-2 py-0.5 rounded-[2px] transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
                   chartType === 'candlestick'
-                    ? 'bg-[#ff9900]/20 text-[#ffb000] border border-[#ff9900]/60 font-bold'
-                    : 'text-gray-400 hover:text-white'
+                    ? 'bg-white/[0.12] text-white font-medium'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                CANDLES
+                Candles
               </button>
               <button
+                type="button"
                 onClick={() => setChartType('line')}
-                className={`px-2 py-0.5 rounded-[2px] transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
                   chartType === 'line'
-                    ? 'bg-[#ff9900]/20 text-[#ffb000] border border-[#ff9900]/60 font-bold'
-                    : 'text-gray-400 hover:text-white'
+                    ? 'bg-white/[0.12] text-white font-medium'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                LINE
+                Line
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-[#08090a] px-2 py-1 rounded-[2px] border border-[#262c36] text-[11px] font-mono text-gray-300">
-              <span className="text-gray-500">IND:</span>
+            <div className="flex items-center gap-2.5 bg-black px-3 py-1.5 rounded-full border border-white/[0.08] text-[11px] font-mono text-zinc-400">
               <label className="flex items-center gap-1 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={showSMA20}
                   onChange={(e) => setShowSMA20(e.target.checked)}
-                  className="accent-[#38bdf8]"
+                  className="accent-indigo-400"
                 />
-                <span className="text-[#38bdf8]">SMA20</span>
+                <span className="text-indigo-300">SMA20</span>
               </label>
               <label className="flex items-center gap-1 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={showVolume}
                   onChange={(e) => setShowVolume(e.target.checked)}
-                  className="accent-[#22c55e]"
+                  className="accent-emerald-400"
                 />
-                <span className="text-[#22c55e]">VOL</span>
+                <span className="text-emerald-300">VOL</span>
               </label>
               <label className="flex items-center gap-1 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={showRSI}
                   onChange={(e) => setShowRSI(e.target.checked)}
-                  className="accent-[#a855f7]"
+                  className="accent-violet-400"
                 />
-                <span className="text-[#a855f7]">RSI</span>
+                <span className="text-violet-300">RSI</span>
               </label>
             </div>
 
-            <div className="flex items-center bg-[#08090a] p-0.5 rounded-[2px] border border-[#262c36] text-[10px] font-mono tabular-nums">
+            <div className="flex items-center bg-black p-1 rounded-full border border-white/[0.08] text-[11px] font-mono tabular-nums">
               <button
                 type="button"
                 onClick={handleZoomIn}
                 aria-label="Chart zoom in"
                 title="Zoom In (+)"
-                className="px-1.5 py-0.5 text-gray-300 hover:text-[#ffb000] hover:bg-[#14181f] rounded-[2px] cursor-pointer flex items-center"
+                className="p-1 text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-full cursor-pointer flex items-center"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
@@ -1170,7 +1174,7 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                 onClick={handleZoomOut}
                 aria-label="Chart zoom out"
                 title="Zoom Out (-)"
-                className="px-1.5 py-0.5 text-gray-300 hover:text-[#ffb000] hover:bg-[#14181f] rounded-[2px] cursor-pointer flex items-center"
+                className="p-1 text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-full cursor-pointer flex items-center"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
@@ -1179,14 +1183,14 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                 onClick={handleResetZoom}
                 aria-label="Chart reset zoom"
                 title="Reset Chart Zoom (1:1)"
-                className="px-1.5 py-0.5 text-gray-300 hover:text-[#ffb000] hover:bg-[#14181f] rounded-[2px] cursor-pointer flex items-center gap-0.5 font-bold"
+                className="px-2 py-0.5 text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-full cursor-pointer flex items-center gap-1"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>1:1</span>
               </button>
               <span
                 data-testid="chart-zoom-level"
-                className="px-1.5 text-[#ffb000] font-bold border-l border-[#262c36]"
+                className="px-2 text-zinc-200 border-l border-white/[0.08]"
               >
                 {zoomLevel.toFixed(1)}x
               </span>
@@ -1197,11 +1201,11 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                 type="button"
                 onClick={onRefreshAll}
                 disabled={isRefreshing}
-                className="flex items-center gap-1.5 bg-[#14181f] hover:bg-[#1c232d] text-gray-200 hover:text-[#ffb000] border border-[#262c36] hover:border-[#ff9900] px-2.5 py-1 rounded-[2px] text-[11px] font-bold transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.08] px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer"
                 title="Refresh stock quote and historical candles"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#ff9900]' : ''}`} />
-                <span>REFRESH</span>
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
               </button>
             )}
           </div>
@@ -1209,45 +1213,45 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
 
         {/* Live Canvas Chart Area with OHLC Crosshair Bar & Time Series Context */}
         <div
-          className={`bg-[#0f1216] border border-[#262c36] rounded-[2px] p-2 flex flex-col ${
-            compact ? 'h-[325px] min-h-[300px]' : 'flex-1 h-[470px] min-h-[430px]'
+          className={`bg-[#060608] border border-white/[0.08] rounded-2xl p-4 flex flex-col ${
+            compact ? 'h-[340px] min-h-[310px]' : 'flex-1 h-[480px] min-h-[440px]'
           } relative`}
         >
           {/* Live OHLCV Crosshair Inspector Bar */}
-          <div className="flex flex-wrap items-center justify-between pb-1.5 mb-1.5 border-b border-[#262c36] text-xs font-mono text-gray-400 tabular-nums gap-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-gray-500 flex items-center gap-1">
-                <Crosshair className="w-3.5 h-3.5 text-[#ff9900]" />
-                BAR: <strong className="text-gray-100">{activeCandle?.time || 'N/A'}</strong>
+          <div className="flex flex-wrap items-center justify-between pb-3 mb-2.5 border-b border-white/[0.06] text-xs font-mono text-zinc-500 tabular-nums gap-2">
+            <div className="flex flex-wrap items-center gap-3.5">
+              <span className="flex items-center gap-1.5">
+                <Crosshair className="w-3.5 h-3.5 text-indigo-400" />
+                <strong className="text-zinc-200">{activeCandle?.time || 'N/A'}</strong>
               </span>
               <span>
-                O: <strong className="text-gray-100">{activeCandle ? `$${activeCandle.open.toFixed(2)}` : 'N/A'}</strong>
+                O <strong className="text-zinc-200">{activeCandle ? `$${activeCandle.open.toFixed(2)}` : 'N/A'}</strong>
               </span>
               <span>
-                H: <strong className="text-[#22c55e]">{activeCandle ? `$${activeCandle.high.toFixed(2)}` : 'N/A'}</strong>
+                H <strong className="text-emerald-400">{activeCandle ? `$${activeCandle.high.toFixed(2)}` : 'N/A'}</strong>
               </span>
               <span>
-                L: <strong className="text-[#ef4444]">{activeCandle ? `$${activeCandle.low.toFixed(2)}` : 'N/A'}</strong>
+                L <strong className="text-rose-400">{activeCandle ? `$${activeCandle.low.toFixed(2)}` : 'N/A'}</strong>
               </span>
               <span>
-                C: <strong className="text-gray-100">{activeCandle ? `$${activeCandle.close.toFixed(2)}` : 'N/A'}</strong>
+                C <strong className="text-white">{activeCandle ? `$${activeCandle.close.toFixed(2)}` : 'N/A'}</strong>
               </span>
               <span>
-                VOL: <strong className="text-gray-300">{activeCandle ? activeCandle.volume.toLocaleString() : 'N/A'}</strong>
+                Vol <strong className="text-zinc-300">{activeCandle ? activeCandle.volume.toLocaleString() : 'N/A'}</strong>
               </span>
             </div>
 
             <div className="flex items-center gap-2">
               {zoomLevel > 1.01 && (
-                <span className="text-[10px] text-[#ffb000] bg-[#ff9900]/10 border border-[#ff9900]/40 px-1.5 py-0.5 rounded-[2px]">
-                  DRAG TO PAN ({visibleCandles.length}/{candles.length} BARS)
+                <span className="text-[10px] text-indigo-300 bg-indigo-500/10 border border-indigo-400/25 px-2.5 py-0.5 rounded-full">
+                  Drag to pan ({visibleCandles.length}/{candles.length})
                 </span>
               )}
               <span
                 data-testid="chart-data-status"
-                className={`flex items-center gap-1 text-[10px] font-bold border px-1.5 py-0.5 rounded-[2px] ${statusBadgeStyle}`}
+                className={`flex items-center gap-1.5 text-[10px] font-medium border px-2.5 py-0.5 rounded-full ${statusBadgeStyle}`}
               >
-                <span className="w-1.5 h-1.5 rounded-[1px] bg-current" />
+                <span className="w-1.5 h-1.5 rounded-full bg-current" />
                 <span>
                   {candlesLoading
                     ? 'LOADING'
@@ -1256,7 +1260,7 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
                     : effectiveStatus}
                 </span>
                 {formattedFetchTime && !candlesLoading && (
-                  <span className="text-gray-300 font-normal ml-0.5">({formattedFetchTime})</span>
+                  <span className="text-zinc-400 font-normal">· {formattedFetchTime}</span>
                 )}
               </span>
             </div>
@@ -1266,49 +1270,49 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
           {timeSeriesFeatures && (
             <div
               data-testid="chart-timeseries-context"
-              className="flex flex-wrap items-center gap-2 pb-1.5 mb-1.5 border-b border-[#1c212b] text-[10px] font-mono tabular-nums"
+              className="flex flex-wrap items-center gap-3 pb-2.5 mb-2 border-b border-white/[0.05] text-[11px] font-mono tabular-nums"
             >
               <span
-                className={`px-1.5 py-0.5 rounded-[2px] font-bold border ${
+                className={`px-2 py-0.5 rounded-full font-medium border ${
                   timeSeriesFeatures.maDirection === 'UPTREND'
-                    ? 'bg-[#00c805]/15 text-[#22c55e] border-[#00c805]/40'
+                    ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20'
                     : timeSeriesFeatures.maDirection === 'DOWNTREND'
-                    ? 'bg-[#ff3b30]/15 text-[#ef4444] border-[#ff3b30]/40'
-                    : 'bg-[#14181f] text-gray-300 border-[#262c36]'
+                    ? 'bg-rose-500/10 text-rose-300 border-rose-500/20'
+                    : 'bg-white/[0.04] text-zinc-300 border-white/[0.08]'
                 }`}
               >
-                MA: {timeSeriesFeatures.maDirection}
+                {timeSeriesFeatures.maDirection}
               </span>
-              <span className="text-gray-400">
-                RET:{' '}
+              <span className="text-zinc-500">
+                RET{' '}
                 <strong
                   className={
-                    timeSeriesFeatures.recentReturnPct >= 0 ? 'text-[#22c55e]' : 'text-[#ef4444]'
+                    timeSeriesFeatures.recentReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
                   }
                 >
                   {timeSeriesFeatures.recentReturnPct >= 0 ? '+' : ''}
                   {timeSeriesFeatures.recentReturnPct.toFixed(2)}%
                 </strong>
               </span>
-              <span className="text-gray-400">
-                SMA20Δ:{' '}
+              <span className="text-zinc-500">
+                SMA20Δ{' '}
                 <strong
                   className={
-                    timeSeriesFeatures.priceVsSma20Pct >= 0 ? 'text-[#22c55e]' : 'text-[#ef4444]'
+                    timeSeriesFeatures.priceVsSma20Pct >= 0 ? 'text-emerald-400' : 'text-rose-400'
                   }
                 >
                   {timeSeriesFeatures.priceVsSma20Pct >= 0 ? '+' : ''}
                   {timeSeriesFeatures.priceVsSma20Pct.toFixed(2)}%
                 </strong>
               </span>
-              <span className="text-gray-400">
-                RVOL:{' '}
-                <strong className="text-[#ffb000]">
+              <span className="text-zinc-500">
+                RVOL{' '}
+                <strong className="text-zinc-200">
                   {timeSeriesFeatures.realizedVolatilityPct.toFixed(2)}% ({timeSeriesFeatures.volatilityRegime})
                 </strong>
               </span>
-              <span className="text-gray-400">
-                RNG POS: <strong className="text-[#38bdf8]">{timeSeriesFeatures.rangePositionPct.toFixed(0)}%</strong>
+              <span className="text-zinc-500">
+                RNG <strong className="text-indigo-300">{timeSeriesFeatures.rangePositionPct.toFixed(0)}%</strong>
               </span>
             </div>
           )}
@@ -1316,14 +1320,14 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
           {/* Canvas or Honest Loading/Unavailable State */}
           <div ref={canvasWrapperRef} className="flex-1 w-full relative min-h-[210px]">
             {candlesLoading && candles.length === 0 ? (
-              <div className="absolute inset-0 flex items-center justify-center bg-[#08090a] text-xs font-mono text-[#ffb000]">
-                Fetching real {timeframe} OHLCV candles for {selectedSymbol}...
+              <div className="absolute inset-0 flex items-center justify-center bg-[#060608] text-xs font-mono text-zinc-400">
+                Fetching {timeframe} OHLCV candles for {selectedSymbol}...
               </div>
             ) : candlesError && candles.length === 0 ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#08090a] text-xs font-mono text-gray-300 p-4 text-center gap-2">
-                <AlertCircle className="w-5 h-5 text-[#ff3b30]" />
-                <span className="font-bold text-[#ff3b30]">HISTORICAL SERIES UNAVAILABLE</span>
-                <span className="text-[11px] text-gray-400 max-w-md">{candlesError}</span>
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060608] text-xs font-mono text-zinc-400 p-4 text-center gap-2">
+                <AlertCircle className="w-5 h-5 text-rose-400" />
+                <span className="font-medium text-rose-300">Historical series unavailable</span>
+                <span className="text-[11px] text-zinc-500 max-w-md">{candlesError}</span>
               </div>
             ) : (
               <canvas
@@ -1345,30 +1349,30 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
           </div>
         </div>
 
-        {/* Bottom Metrics: Valuation Grid + Algorithmic Signal Card */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-          <div className="md:col-span-3 bg-[#0f1216] border border-[#262c36] rounded-[2px] p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
-            <div className="bg-[#14181f] p-2 rounded-[2px] border border-[#262c36]">
-              <span className="text-[10px] text-gray-500 font-semibold block">MARKET CAPITALIZATION</span>
-              <span className="font-mono font-bold text-gray-100 text-sm mt-0.5 block">
+        {/* Bottom Bento Metrics: Stat Tiles + Algo Trading Advice Card */}
+        <div className={`grid gap-3 ${compact ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-4 gap-4'}`}>
+          <div className={`${compact ? 'grid grid-cols-2 gap-3' : 'md:col-span-3 grid grid-cols-2 sm:grid-cols-4 gap-3'} text-xs tabular-nums`}>
+            <div className="bg-[#0a0a0a] p-4 rounded-2xl border border-white/[0.08]">
+              <span className="text-[11px] text-zinc-500 block">Market Cap</span>
+              <span className="font-mono font-semibold text-white text-base mt-1 block">
                 {currentStock.marketCap || 'N/A'}
               </span>
             </div>
-            <div className="bg-[#14181f] p-2 rounded-[2px] border border-[#262c36]">
-              <span className="text-[10px] text-gray-500 font-semibold block">P/E RATIO (TTM)</span>
-              <span className="font-mono font-bold text-gray-100 text-sm mt-0.5 block">
+            <div className="bg-[#0a0a0a] p-4 rounded-2xl border border-white/[0.08]">
+              <span className="text-[11px] text-zinc-500 block">P/E Ratio (TTM)</span>
+              <span className="font-mono font-semibold text-white text-base mt-1 block">
                 {currentStock.peRatio > 0 ? currentStock.peRatio.toFixed(1) : 'N/A'}
               </span>
             </div>
-            <div className="bg-[#14181f] p-2 rounded-[2px] border border-[#262c36]">
-              <span className="text-[10px] text-gray-500 font-semibold block">BETA (5Y MONTHLY)</span>
-              <span className="font-mono font-bold text-gray-100 text-sm mt-0.5 block">
+            <div className="bg-[#0a0a0a] p-4 rounded-2xl border border-white/[0.08]">
+              <span className="text-[11px] text-zinc-500 block">Beta (5Y)</span>
+              <span className="font-mono font-semibold text-white text-base mt-1 block">
                 {currentStock.beta > 0 ? currentStock.beta.toFixed(2) : 'N/A'}
               </span>
             </div>
-            <div className="bg-[#14181f] p-2 rounded-[2px] border border-[#262c36]">
-              <span className="text-[10px] text-gray-500 font-semibold block">52-WEEK HIGH / LOW</span>
-              <span className="font-mono font-bold text-gray-100 text-sm mt-0.5 block">
+            <div className="bg-[#0a0a0a] p-4 rounded-2xl border border-white/[0.08]">
+              <span className="text-[11px] text-zinc-500 block">52W High / Low</span>
+              <span className="font-mono font-semibold text-white text-sm mt-1.5 block">
                 {currentStock.week52High > 0 && currentStock.week52Low > 0
                   ? `$${currentStock.week52High.toFixed(2)} / $${currentStock.week52Low.toFixed(2)}`
                   : timeSeriesFeatures
@@ -1378,45 +1382,43 @@ export const StockChartStation: React.FC<StockChartStationProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#0f1216] border border-[#262c36] rounded-[2px] p-2.5 flex flex-col justify-between tabular-nums">
+          <div className="bg-[#0a0a0a] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between tabular-nums">
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                  ALGO TRADING ADVICE
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-medium text-zinc-400">
+                  Algo Trading Advice
                 </span>
-                <span className="text-[9px] font-mono px-1 rounded-[2px] bg-[#ff9900]/15 text-[#ffb000] font-bold">
-                  {derivedAdvice.confidence}% CONF
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-400/20">
+                  {derivedAdvice.confidence}% conf
                 </span>
               </div>
 
               <div className="flex items-center gap-2 my-1">
                 <span
-                  className={`px-2 py-0.5 rounded-[2px] font-mono text-xs font-bold ${
+                  className={`px-2.5 py-1 rounded-full font-mono text-xs font-semibold border ${
                     derivedAdvice.action.includes('BUY')
-                      ? 'bg-[#00c805] text-black'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'
                       : derivedAdvice.action.includes('SHORT')
-                      ? 'bg-[#ff3b30] text-white'
-                      : 'bg-[#14181f] text-gray-200 border border-[#262c36]'
+                      ? 'bg-rose-500/15 text-rose-300 border-rose-500/25'
+                      : 'bg-white/[0.05] text-zinc-300 border-white/[0.1]'
                   }`}
                 >
                   {derivedAdvice.action}
                 </span>
                 {timeSeriesFeatures && (
-                  <span className="text-xs font-mono text-gray-200 font-bold">
+                  <span className="text-[11px] font-mono text-zinc-400">
                     {timeSeriesFeatures.maDirection}
                   </span>
                 )}
               </div>
             </div>
 
-            <p className="text-[10px] text-gray-400 mt-1.5">
+            <p className="text-[11px] text-zinc-500 mt-2 leading-relaxed">
               {timeSeriesFeatures
-                ? `${timeSeriesFeatures.symbol} realized vol ${timeSeriesFeatures.realizedVolatilityPct.toFixed(
-                    1
-                  )}% (${timeSeriesFeatures.volatilityRegime}), ${
+                ? `Vol ${timeSeriesFeatures.realizedVolatilityPct.toFixed(1)}% (${timeSeriesFeatures.volatilityRegime}), ${
                     timeSeriesFeatures.priceVsSma20Pct >= 0 ? '+' : ''
                   }${timeSeriesFeatures.priceVsSma20Pct.toFixed(2)}% vs SMA20.`
-                : 'Signal derived from real historical trend alignment and news catalyst scoring.'}
+                : 'Derived from real historical trend alignment and catalyst scoring.'}
             </p>
           </div>
         </div>

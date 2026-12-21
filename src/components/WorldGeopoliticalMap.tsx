@@ -353,23 +353,23 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
     switch (level) {
       case 'CRITICAL':
         return (
-          <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-bold font-mono tabular-nums bg-[#ff3b30]/15 text-[#ff3b30] border border-[#ff3b30]/50 flex items-center gap-1 whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#ff3b30]" />
-            CRITICAL RISK
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium font-mono tabular-nums bg-rose-500/10 text-rose-300 border border-rose-500/25 flex items-center gap-1.5 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+            Critical
           </span>
         );
       case 'ELEVATED':
         return (
-          <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-bold font-mono tabular-nums bg-[#ff9900]/15 text-[#ffb000] border border-[#ff9900]/50 flex items-center gap-1 whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#ff9900]" />
-            ELEVATED RISK
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium font-mono tabular-nums bg-amber-500/10 text-amber-300 border border-amber-500/25 flex items-center gap-1.5 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+            Elevated
           </span>
         );
       case 'GUARDED':
       default:
         return (
-          <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-bold font-mono tabular-nums bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/50 whitespace-nowrap">
-            GUARDED RISK
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium font-mono tabular-nums bg-indigo-500/10 text-indigo-300 border border-indigo-400/25 whitespace-nowrap">
+            Guarded
           </span>
         );
     }
@@ -378,34 +378,34 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
   const getActionBadge = (action: TradeAction) => {
     if (action.includes('STRONG BUY')) {
       return (
-        <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-bold font-mono bg-[#00c805] text-black">
+        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
           STRONG BUY
         </span>
       );
     }
     if (action.includes('BUY')) {
       return (
-        <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-bold font-mono bg-[#00c805]/15 text-[#22c55e] border border-[#00c805]/50">
+        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
           BUY
         </span>
       );
     }
     if (action.includes('STRONG SHORT')) {
       return (
-        <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-bold font-mono bg-[#ff3b30] text-white">
+        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold font-mono bg-rose-500/15 text-rose-300 border border-rose-500/30">
           STRONG SHORT
         </span>
       );
     }
     if (action.includes('SHORT')) {
       return (
-        <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-bold font-mono bg-[#ff3b30]/15 text-[#ef4444] border border-[#ff3b30]/50">
+        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium font-mono bg-rose-500/10 text-rose-400 border border-rose-500/20">
           SHORT
         </span>
       );
     }
     return (
-      <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-bold font-mono bg-[#14181f] text-gray-300 border border-[#262c36]">
+      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium font-mono bg-white/[0.04] text-zinc-400 border border-white/[0.08]">
         HOLD
       </span>
     );
@@ -425,43 +425,39 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
   }, ${-MAP_HEIGHT / 2 + panOffset.y})`;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 h-full">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-full">
       {/* Left/Center 8 cols: Real Cartography World Map & Global Financial Hubs */}
-      <div className="lg:col-span-8 bg-[#0f1216] border border-[#262c36] rounded-[2px] p-3 flex flex-col min-h-[540px] overflow-hidden">
+      <div className="lg:col-span-8 bg-[#0a0a0a] border border-white/[0.08] rounded-2xl p-5 flex flex-col min-h-[580px] overflow-hidden">
         {/* Map Header */}
-        <div className="flex flex-wrap items-center justify-between pb-2 mb-2 border-b border-[#262c36] gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="p-1.5 rounded-[2px] bg-[#38bdf8]/10 text-[#38bdf8] border border-[#38bdf8]/40 shrink-0">
+        <div className="flex flex-wrap items-center justify-between pb-4 mb-3 border-b border-white/[0.06] gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-white/[0.04] text-indigo-300 border border-white/[0.08] flex items-center justify-center shrink-0">
               <Globe2 className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xs font-bold text-[#ffb000] uppercase tracking-wider">
-                  Global Geopolitical &amp; Financial Hubs Map
+                <h2 className="text-base font-semibold text-white tracking-tight">
+                  Global Geopolitical Map
                 </h2>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-[2px] bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/40 font-bold flex items-center gap-1 whitespace-nowrap">
-                  <Radio className="w-3 h-3" /> NATURAL EARTH VECTOR
+                <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-400/20 font-medium inline-flex items-center gap-1 whitespace-nowrap">
+                  <Radio className="w-3 h-3" /> Natural Earth
                 </span>
               </div>
-              <p className="text-[11px] text-gray-400 truncate">
-                Real world borders, 10 global financial centers, sovereign risk nodes &amp; maritime chokepoints
+              <p className="text-xs text-zinc-500 truncate mt-0.5">
+                10 global financial centers, sovereign risk nodes, and maritime chokepoints
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-            {/* Layer Toggles */}
             {viewMode === 'svg-map' && (
-              <div className="flex flex-wrap items-center bg-[#08090a] p-0.5 rounded-[2px] border border-[#262c36] text-[10px] max-w-full">
-                <span className="px-1.5 text-gray-500 font-bold hidden sm:inline-flex items-center gap-1">
-                  <Layers className="w-3 h-3 text-[#38bdf8]" />
-                </span>
+              <div className="flex flex-wrap items-center bg-black p-1 rounded-full border border-white/[0.08] text-[11px] max-w-full">
                 {(
                   [
-                    { id: 'all', label: 'ALL' },
-                    { id: 'sovereigns', label: 'SOVEREIGNS' },
-                    { id: 'hubs', label: 'FIN HUBS' },
-                    { id: 'chokepoints', label: 'CHOKEPOINTS' },
+                    { id: 'all', label: 'All' },
+                    { id: 'sovereigns', label: 'Sovereigns' },
+                    { id: 'hubs', label: 'Hubs' },
+                    { id: 'chokepoints', label: 'Chokepoints' },
                   ] as const
                 ).map((layer) => (
                   <button
@@ -469,10 +465,10 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                     type="button"
                     data-testid={`map-layer-${layer.id}`}
                     onClick={() => setLayerFilter(layer.id)}
-                    className={`px-2 py-1 rounded-[2px] transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-full transition-colors whitespace-nowrap cursor-pointer ${
                       layerFilter === layer.id
-                        ? 'bg-[#38bdf8] text-black font-bold'
-                        : 'text-gray-400 hover:text-gray-200'
+                        ? 'bg-white/[0.14] text-white font-medium'
+                        : 'text-zinc-400 hover:text-white'
                     }`}
                   >
                     {layer.label}
@@ -481,117 +477,99 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
               </div>
             )}
 
-            {/* View Mode Toggle */}
-            <div className="flex items-center bg-[#08090a] p-0.5 rounded-[2px] border border-[#262c36] text-[11px]">
+            <div className="flex items-center bg-black p-1 rounded-full border border-white/[0.08] text-[11px]">
               <button
                 type="button"
                 onClick={() => setViewMode('svg-map')}
-                className={`px-2.5 py-1 rounded-[2px] transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
                   viewMode === 'svg-map'
-                    ? 'bg-[#ff9900] text-black font-bold'
-                    : 'text-gray-400 hover:text-gray-200'
+                    ? 'bg-white text-black font-medium'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                WORLD MAP
+                Map
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('risk-matrix')}
-                className={`px-2.5 py-1 rounded-[2px] transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
                   viewMode === 'risk-matrix'
-                    ? 'bg-[#ff9900] text-black font-bold'
-                    : 'text-gray-400 hover:text-gray-200'
+                    ? 'bg-white text-black font-medium'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                RISK MATRIX
+                Matrix
               </button>
             </div>
           </div>
         </div>
 
         {/* Region Quick Focus Bar */}
-        <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1.5 mb-2 text-[10px] text-gray-400 border-b border-[#262c36]">
+        <div className="flex items-center justify-between gap-2 overflow-x-auto pb-3 mb-3 text-[11px] text-zinc-400 border-b border-white/[0.06]">
           <div className="flex items-center gap-1.5 shrink-0">
-            <Navigation className="w-3 h-3 text-[#ff9900]" />
-            <span className="text-gray-500 font-bold">FOCUS:</span>
+            <Navigation className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="text-zinc-500 mr-1">Focus</span>
             <button
               type="button"
               onClick={() => handleRegionFocus('global')}
-              className={`px-1.5 py-0.5 rounded-[2px] border transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
                 zoomLevel === 1.0
-                  ? 'bg-[#ff9900] text-black font-bold border-[#ff9900]'
-                  : 'bg-[#14181f] border-[#262c36] hover:text-white'
+                  ? 'bg-white text-black font-medium border-white'
+                  : 'bg-white/[0.03] border-white/[0.08] hover:text-white'
               }`}
             >
-              GLOBAL
+              Global
             </button>
-            <button
-              type="button"
-              onClick={() => handleRegionFocus('asia')}
-              className="px-1.5 py-0.5 rounded-[2px] border bg-[#14181f] border-[#262c36] hover:text-white hover:border-[#ff9900] transition-colors cursor-pointer"
-            >
-              EAST ASIA
-            </button>
-            <button
-              type="button"
-              onClick={() => handleRegionFocus('middle_east')}
-              className="px-1.5 py-0.5 rounded-[2px] border bg-[#14181f] border-[#262c36] hover:text-white hover:border-[#ff9900] transition-colors cursor-pointer"
-            >
-              MIDDLE EAST
-            </button>
-            <button
-              type="button"
-              onClick={() => handleRegionFocus('europe')}
-              className="px-1.5 py-0.5 rounded-[2px] border bg-[#14181f] border-[#262c36] hover:text-white hover:border-[#ff9900] transition-colors cursor-pointer"
-            >
-              EUROPE
-            </button>
-            <button
-              type="button"
-              onClick={() => handleRegionFocus('north_america')}
-              className="px-1.5 py-0.5 rounded-[2px] border bg-[#14181f] border-[#262c36] hover:text-white hover:border-[#ff9900] transition-colors cursor-pointer"
-            >
-              NORTH AMERICA
-            </button>
-            <button
-              type="button"
-              onClick={() => handleRegionFocus('latam')}
-              className="px-1.5 py-0.5 rounded-[2px] border bg-[#14181f] border-[#262c36] hover:text-white hover:border-[#ff9900] transition-colors cursor-pointer"
-            >
-              LATAM
-            </button>
+            {(
+              [
+                { id: 'asia', label: 'East Asia' },
+                { id: 'middle_east', label: 'Middle East' },
+                { id: 'europe', label: 'Europe' },
+                { id: 'north_america', label: 'North America' },
+                { id: 'latam', label: 'LATAM' },
+              ] as const
+            ).map((reg) => (
+              <button
+                key={reg.id}
+                type="button"
+                onClick={() => handleRegionFocus(reg.id)}
+                className="px-2.5 py-1 rounded-full border bg-white/[0.03] border-white/[0.08] hover:text-white hover:border-white/[0.16] transition-colors cursor-pointer"
+              >
+                {reg.label}
+              </button>
+            ))}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
-            <span className="text-gray-400">
-              ZOOM: <strong className="text-[#ffb000]" data-testid="map-zoom-readout">{zoomLevel.toFixed(1)}x</strong>
+          <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums text-[11px]">
+            <span className="text-zinc-500">
+              Zoom <strong className="text-white" data-testid="map-zoom-readout">{zoomLevel.toFixed(1)}x</strong>
             </span>
           </div>
         </div>
 
         {/* Shock simulation alert banner if active */}
         {simulatedShock && (
-          <div className="mb-2 p-2 bg-[#ff3b30]/15 border border-[#ff3b30]/60 rounded-[2px] text-xs text-red-200 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-[#ff3b30] shrink-0" />
+          <div className="mb-3 p-3 bg-rose-500/10 border border-rose-500/25 rounded-xl text-xs text-rose-200 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
             <span>{simulatedShock}</span>
           </div>
         )}
 
         {/* Interactive Cartographic SVG World Map */}
         {viewMode === 'svg-map' ? (
-          <div className="flex-1 flex flex-col min-h-[400px] border border-[#262c36] rounded-[2px] bg-[#05070a] overflow-hidden">
+          <div className="flex-1 flex flex-col min-h-[420px] border border-white/[0.08] rounded-xl bg-[#050507] overflow-hidden">
             <div
               ref={containerRef}
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
               onMouseUp={handleMouseUp}
               onMouseLeave={handleMouseUp}
-              className={`relative flex-1 w-full min-h-[360px] overflow-hidden select-none ${
+              className={`relative flex-1 w-full min-h-[380px] overflow-hidden select-none ${
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               }`}
             >
               {/* Zoom Controls HUD in Top Right */}
-              <div className="absolute top-3 right-3 z-30 flex flex-col items-center bg-[#0f1216]/95 border border-[#262c36] rounded-[2px] p-1 space-y-1">
+              <div className="absolute top-3 right-3 z-30 flex flex-col items-center bg-[#0a0a0a]/90 backdrop-blur-md border border-white/[0.1] rounded-xl p-1 space-y-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -602,7 +580,7 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                     });
                   }}
                   aria-label="Zoom in map"
-                  className="p-1.5 text-gray-300 hover:text-[#ffb000] hover:bg-[#14181f] rounded-[2px] transition-colors cursor-pointer"
+                  className="p-1.5 text-zinc-400 hover:text-white hover:bg-white/[0.08] rounded-lg transition-colors cursor-pointer"
                   title="Zoom In (+)"
                 >
                   <ZoomIn className="w-4 h-4" />
@@ -617,7 +595,7 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                     });
                   }}
                   aria-label="Zoom out map"
-                  className="p-1.5 text-gray-300 hover:text-[#ffb000] hover:bg-[#14181f] rounded-[2px] transition-colors cursor-pointer"
+                  className="p-1.5 text-zinc-400 hover:text-white hover:bg-white/[0.08] rounded-lg transition-colors cursor-pointer"
                   title="Zoom Out (-)"
                 >
                   <ZoomOut className="w-4 h-4" />
@@ -629,62 +607,62 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                     setPanOffset({ x: 0, y: 0 });
                   }}
                   aria-label="Reset map zoom"
-                  className="p-1.5 text-gray-300 hover:text-[#ffb000] hover:bg-[#14181f] rounded-[2px] transition-colors cursor-pointer"
+                  className="p-1.5 text-zinc-400 hover:text-white hover:bg-white/[0.08] rounded-lg transition-colors cursor-pointer"
                   title="Reset 1:1"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
-                <div className="h-px w-full bg-[#262c36] my-0.5" />
-                <span className="text-[9px] font-bold font-mono tabular-nums text-[#ffb000] px-1 py-0.5">
+                <div className="h-px w-full bg-white/[0.08] my-0.5" />
+                <span className="text-[10px] font-medium font-mono tabular-nums text-zinc-300 px-1 py-0.5">
                   {zoomLevel.toFixed(1)}x
                 </span>
               </div>
 
-              {/* Hover Telemetry Card (Top-Left, constrained width so it never collides with top-right zoom HUD) */}
+              {/* Hover Telemetry Card */}
               {(hoveredCountry || hoveredHub || hoveredChokepoint || hoveredAtlasName) && (
-                <div className="absolute top-3 left-3 bg-[#0f1216]/95 border border-[#262c36] p-2.5 rounded-[2px] text-xs z-30 pointer-events-none max-w-[270px]">
+                <div className="absolute top-3 left-3 bg-[#0a0a0a]/95 backdrop-blur-md border border-white/[0.12] p-3 rounded-xl text-xs z-30 pointer-events-none max-w-[270px] shadow-2xl">
                   {hoveredHub ? (
                     <>
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="font-bold text-[#ffb000] flex items-center gap-1">
-                          <Building2 className="w-3.5 h-3.5" />
+                        <span className="font-semibold text-white flex items-center gap-1.5">
+                          <Building2 className="w-3.5 h-3.5 text-emerald-400" />
                           {hoveredHub.city} ({hoveredHub.code})
                         </span>
-                        <span className="text-[9px] px-1.5 py-0.5 rounded-[2px] bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/40 font-mono font-bold">
-                          FIN HUB
+                        <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-mono">
+                          Hub
                         </span>
                       </div>
-                      <div className="text-[10px] font-mono text-gray-300">
-                        {hoveredHub.exchange} • {hoveredHub.benchmark}
+                      <div className="text-[10px] font-mono text-zinc-400">
+                        {hoveredHub.exchange} · {hoveredHub.benchmark}
                       </div>
-                      <p className="text-[10px] text-gray-400 mt-1 line-clamp-2">{hoveredHub.sessionNote}</p>
+                      <p className="text-[11px] text-zinc-400 mt-1 line-clamp-2">{hoveredHub.sessionNote}</p>
                     </>
                   ) : hoveredChokepoint ? (
                     <>
-                      <div className="flex items-center gap-1.5 mb-1 text-[#38bdf8] font-bold">
+                      <div className="flex items-center gap-1.5 mb-1 text-indigo-300 font-semibold">
                         <Anchor className="w-3.5 h-3.5" />
-                        <span>CHOKEPOINT: {hoveredChokepoint.name}</span>
+                        <span>{hoveredChokepoint.name}</span>
                       </div>
-                      <p className="text-[10px] text-gray-300">{hoveredChokepoint.detail}</p>
+                      <p className="text-[11px] text-zinc-400">{hoveredChokepoint.detail}</p>
                     </>
                   ) : hoveredCountry ? (
                     <>
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="font-bold text-gray-100">{hoveredCountry.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-[2px] bg-[#ff3b30]/15 text-[#ff3b30] border border-[#ff3b30]/50 font-bold font-mono tabular-nums">
-                          RISK: {hoveredCountry.riskScore}
+                        <span className="font-semibold text-white">{hoveredCountry.name}</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/25 font-mono tabular-nums">
+                          Risk {hoveredCountry.riskScore}
                         </span>
                       </div>
-                      <p className="text-[10px] text-gray-300 line-clamp-2">{hoveredCountry.headline}</p>
-                      <div className="mt-1.5 pt-1 border-t border-[#262c36] flex items-center justify-between text-[10px]">
-                        <span className="text-gray-400">
-                          Target: <strong className="text-[#ffb000] font-mono">{hoveredCountry.primaryActionTarget}</strong>
+                      <p className="text-[11px] text-zinc-400 line-clamp-2">{hoveredCountry.headline}</p>
+                      <div className="mt-2 pt-1.5 border-t border-white/[0.08] flex items-center justify-between text-[10px]">
+                        <span className="text-zinc-500">
+                          Target <strong className="text-white font-mono">{hoveredCountry.primaryActionTarget}</strong>
                         </span>
-                        <span className="text-[#22c55e] font-bold font-mono">{hoveredCountry.advisedAction}</span>
+                        <span className="text-emerald-400 font-mono">{hoveredCountry.advisedAction}</span>
                       </div>
                     </>
                   ) : (
-                    <div className="text-[11px] font-semibold text-gray-200">
+                    <div className="text-xs font-medium text-zinc-200">
                       {hoveredAtlasName}
                     </div>
                   )}
@@ -700,33 +678,29 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
               >
                 <defs>
                   <radialGradient id="globe-ocean" cx="50%" cy="48%" r="65%">
-                    <stop offset="0%" stopColor="#0d131d" />
-                    <stop offset="100%" stopColor="#05070a" />
+                    <stop offset="0%" stopColor="#0f1117" />
+                    <stop offset="100%" stopColor="#050507" />
                   </radialGradient>
                 </defs>
 
-                {/* Deep space backdrop */}
-                <rect width={MAP_WIDTH} height={MAP_HEIGHT} fill="#040608" />
+                <rect width={MAP_WIDTH} height={MAP_HEIGHT} fill="#040406" />
 
                 <g transform={svgTransform}>
-                  {/* Ocean sphere */}
                   <path
                     d={spherePath}
                     fill="url(#globe-ocean)"
-                    stroke="#243042"
-                    strokeWidth={1.1 / zoomLevel}
+                    stroke="rgba(255,255,255,0.12)"
+                    strokeWidth={1 / zoomLevel}
                   />
 
-                  {/* Geographic graticule grid */}
                   <path
                     d={graticulePath}
                     fill="none"
-                    stroke="#182230"
-                    strokeWidth={0.55 / zoomLevel}
+                    stroke="rgba(255,255,255,0.06)"
+                    strokeWidth={0.5 / zoomLevel}
                     strokeDasharray="2,3"
                   />
 
-                  {/* Real Country Polygons */}
                   <g data-testid="world-countries-layer">
                     {countriesFeatures.map((feat, idx) => {
                       const d = pathGenerator(feat);
@@ -741,16 +715,16 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                         selectedEntity.kind === 'country' &&
                         selectedEntity.id === sovereign.id;
 
-                      let fillColor = '#182230';
+                      let fillColor = '#161822';
                       if (sovereign) {
                         if (isSelectedSovereign) {
-                          fillColor = '#3a2d15';
+                          fillColor = '#2e2f4a';
                         } else if (sovereign.riskLevel === 'CRITICAL') {
-                          fillColor = '#2a1920';
+                          fillColor = '#2a1a20';
                         } else if (sovereign.riskLevel === 'ELEVATED') {
-                          fillColor = '#292218';
+                          fillColor = '#272219';
                         } else {
-                          fillColor = '#1b2c3d';
+                          fillColor = '#1c2333';
                         }
                       }
 
@@ -761,9 +735,9 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                           key={`${isoId || 'geo'}-${idx}`}
                           d={d}
                           fill={fillColor}
-                          stroke={isSelectedSovereign ? '#ff9900' : 'none'}
+                          stroke={isSelectedSovereign ? '#818cf8' : 'none'}
                           strokeWidth={isSelectedSovereign ? 1.2 / zoomLevel : 0}
-                          className={sovereign ? 'cursor-pointer transition-colors hover:brightness-125' : 'hover:fill-[#1f2c3d]'}
+                          className={sovereign ? 'cursor-pointer transition-colors hover:brightness-125' : 'hover:fill-[#1f2230]'}
                           onMouseEnter={() => {
                             if (sovereign) {
                               setHoveredCountry(sovereign);
@@ -788,12 +762,11 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                     })}
                   </g>
 
-                  {/* Crisp country borders mesh */}
                   <path
                     d={countryBordersPath}
                     fill="none"
-                    stroke="#2d3f57"
-                    strokeWidth={0.65 / Math.sqrt(zoomLevel)}
+                    stroke="rgba(255,255,255,0.14)"
+                    strokeWidth={0.6 / Math.sqrt(zoomLevel)}
                     pointerEvents="none"
                   />
 
@@ -872,10 +845,10 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                       const isHovered = hoveredCountry?.id === country.id;
                       const strokeColor =
                         country.riskLevel === 'CRITICAL'
-                          ? '#ff3b30'
+                          ? '#f87171'
                           : country.riskLevel === 'ELEVATED'
-                          ? '#ff9900'
-                          : '#38bdf8';
+                          ? '#fbbf24'
+                          : '#818cf8';
 
                       return (
                         <g
@@ -894,7 +867,7 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                           <circle
                             r={isSelected ? 5 : 4}
                             fill={strokeColor}
-                            stroke={isSelected ? '#ffffff' : '#08090a'}
+                            stroke={isSelected ? '#ffffff' : '#050507'}
                             strokeWidth="1.4"
                           />
                           {/* Label badge: offset upward-right; cleanly readable */}
@@ -905,28 +878,28 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                                 y="-7"
                                 width={country.code.length * 6.5 + 24}
                                 height="13"
-                                rx="1.5"
-                                fill={isSelected ? '#14181f' : '#0b0e13'}
-                                stroke={isSelected ? '#ff9900' : '#262c36'}
+                                rx="3"
+                                fill={isSelected ? '#16161e' : '#0a0a0d'}
+                                stroke={isSelected ? '#818cf8' : 'rgba(255,255,255,0.14)'}
                                 strokeWidth="0.9"
                               />
                               <text
                                 x="3.5"
                                 y="2.5"
-                                fill={isSelected ? '#ffffff' : '#e5e7eb'}
+                                fill={isSelected ? '#ffffff' : '#e4e4e7'}
                                 fontSize="8.5"
                                 fontFamily="IBM Plex Mono, monospace"
-                                fontWeight="700"
+                                fontWeight="600"
                               >
                                 {country.code}
                               </text>
                               <text
                                 x={country.code.length * 6.5 + 6}
                                 y="2.5"
-                                fill="#ffb000"
+                                fill={strokeColor}
                                 fontSize="8"
                                 fontFamily="IBM Plex Mono, monospace"
-                                fontWeight="700"
+                                fontWeight="600"
                               >
                                 {country.riskScore}
                               </text>
@@ -964,8 +937,8 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                           {/* Diamond node */}
                           <polygon
                             points="0,-5.5 5.5,0 0,5.5 -5.5,0"
-                            fill={isSelected ? '#ffb000' : '#22c55e'}
-                            stroke={isSelected ? '#ffffff' : '#05070a'}
+                            fill={isSelected ? '#818cf8' : '#34d399'}
+                            stroke={isSelected ? '#ffffff' : '#050507'}
                             strokeWidth="1.2"
                           />
                           {showLabel && (
@@ -975,19 +948,19 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                                 y="-6"
                                 width={labelWidth}
                                 height="12"
-                                rx="1.5"
-                                fill={isSelected ? '#1a2029' : '#0a0e13'}
-                                stroke={isSelected ? '#ffb000' : '#22c55e'}
-                                strokeOpacity={isSelected ? 1 : 0.65}
+                                rx="3"
+                                fill={isSelected ? '#16161e' : '#0a0a0d'}
+                                stroke={isSelected ? '#818cf8' : 'rgba(52,211,153,0.45)'}
+                                strokeOpacity={isSelected ? 1 : 0.75}
                                 strokeWidth="0.9"
                               />
                               <text
                                 x="4.5"
                                 y="2.5"
-                                fill={isSelected ? '#ffb000' : '#dcfce7'}
+                                fill={isSelected ? '#c7d2fe' : '#a7f3d0'}
                                 fontSize="8"
                                 fontFamily="IBM Plex Mono, monospace"
-                                fontWeight="700"
+                                fontWeight="600"
                               >
                                 {labelText}
                               </text>
@@ -1000,82 +973,82 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
               </svg>
             </div>
 
-            {/* Clean Non-Overlapping Legend Footer (outside SVG canvas so it never obscures map pins) */}
-            <div className="bg-[#08090a] border-t border-[#262c36] px-3 py-1.5 text-[10px] text-gray-400 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-gray-400 font-bold flex items-center gap-1">
-                  <Move className="w-3 h-3 text-[#ff9900]" /> SCROLL TO ZOOM / DRAG TO PAN
+            {/* Legend Footer */}
+            <div className="bg-black/70 border-t border-white/[0.06] px-4 py-2.5 text-[11px] text-zinc-400 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="text-zinc-500 flex items-center gap-1.5">
+                  <Move className="w-3 h-3 text-indigo-400" /> Scroll to zoom · Drag to pan
                 </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-[#ff3b30]" />
-                  <span className="text-[#ff3b30] font-semibold">Critical (&ge;85)</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-rose-400" />
+                  <span>Critical (&ge;85)</span>
                 </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-[#ff9900]" />
-                  <span className="text-[#ffb000] font-semibold">Elevated (65-84)</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-amber-400" />
+                  <span>Elevated (65–84)</span>
                 </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rotate-45 bg-[#22c55e] inline-block" />
-                  <span className="text-[#22c55e] font-semibold">Financial Hub (10)</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rotate-45 bg-emerald-400 inline-block" />
+                  <span>Financial Hub</span>
                 </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full border border-[#38bdf8] bg-[#08090a]" />
-                  <span className="text-[#38bdf8] font-semibold">Maritime Chokepoint</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full border border-indigo-400 bg-black" />
+                  <span>Chokepoint</span>
                 </span>
               </div>
-              <span className="font-mono text-[10px] text-gray-500">
-                {zoomLevel >= 1.65 ? 'DETAILED LABELS ACTIVE' : 'ZOOM IN FOR SECONDARY LABELS'}
+              <span className="font-mono text-[10px] text-zinc-500">
+                {zoomLevel >= 1.65 ? 'Detailed labels' : 'Zoom for labels'}
               </span>
             </div>
           </div>
         ) : (
           /* Risk Matrix View */
-          <div className="flex-1 overflow-y-auto divide-y divide-[#262c36] p-1">
+          <div className="flex-1 overflow-y-auto divide-y divide-white/[0.06]">
             {GEOPOLITICAL_MAP_DATA.map((country) => (
               <div
                 key={country.id}
                 onClick={() => focusOnCountry(country, true)}
-                className={`p-2.5 rounded-[2px] cursor-pointer transition-colors flex items-center justify-between ${
+                className={`p-4 rounded-xl cursor-pointer transition-colors flex items-center justify-between gap-3 ${
                   selectedEntity.kind === 'country' && country.id === selectedEntity.id
-                    ? 'bg-[#14181f] border border-[#ff9900]'
-                    : 'hover:bg-[#14181f]'
+                    ? 'bg-white/[0.06] border border-white/[0.16]'
+                    : 'hover:bg-white/[0.03]'
                 }`}
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-gray-100">{country.name}</span>
-                    <span className="text-xs font-mono text-gray-500">({country.code})</span>
+                    <span className="font-semibold text-white">{country.name}</span>
+                    <span className="text-xs font-mono text-zinc-500">{country.code}</span>
                     {getRiskBadge(country.riskLevel)}
                   </div>
-                  <p className="text-xs text-gray-400 mt-1 line-clamp-1">{country.headline}</p>
+                  <p className="text-xs text-zinc-400 mt-1 line-clamp-1">{country.headline}</p>
                 </div>
 
-                <div className="text-right">
+                <div className="text-right shrink-0">
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectStock(country.primaryActionTarget);
                     }}
-                    title={`Open ${country.primaryActionTarget} in STK CHARTS <GO>`}
-                    className="text-xs font-bold text-gray-300 hover:text-[#ffb000] px-1.5 py-0.5 rounded-[2px] border border-transparent hover:border-[#ff9900]/60 hover:bg-[#ff9900]/10 transition-colors cursor-pointer"
+                    title={`Open ${country.primaryActionTarget} chart`}
+                    className="text-xs text-zinc-400 hover:text-white px-2.5 py-1 rounded-full hover:bg-white/[0.06] transition-colors cursor-pointer"
                   >
-                    Target:{' '}
-                    <span className="text-[#ffb000] font-mono underline decoration-[#ffb000]/40 underline-offset-2">
+                    Target{' '}
+                    <span className="text-white font-mono underline decoration-white/30 underline-offset-2">
                       {country.primaryActionTarget}
                     </span>
                   </button>
-                  <div className="mt-1">{getActionBadge(country.advisedAction)}</div>
+                  <div className="mt-1.5">{getActionBadge(country.advisedAction)}</div>
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {/* Bottom Quick Selectors: Financial Hubs + Sovereigns */}
-        <div className="mt-2 pt-2 border-t border-[#262c36] space-y-1.5 text-xs">
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[#22c55e] text-[10px] font-bold shrink-0 mr-1">FIN HUBS:</span>
+        {/* Bottom Quick Selectors */}
+        <div className="mt-4 pt-4 border-t border-white/[0.06] space-y-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-zinc-500 text-[11px] shrink-0 mr-1">Hubs</span>
             {GLOBAL_FINANCIAL_HUBS.map((hub) => {
               const isSel = selectedEntity.kind === 'hub' && selectedEntity.id === hub.id;
               return (
@@ -1083,10 +1056,10 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                   key={hub.id}
                   type="button"
                   onClick={() => focusOnHub(hub)}
-                  className={`px-1.5 py-0.5 rounded-[2px] border transition-colors cursor-pointer font-mono text-[10px] ${
+                  className={`px-2.5 py-1 rounded-full border transition-colors cursor-pointer font-mono text-[11px] ${
                     isSel
-                      ? 'bg-[#22c55e] text-black font-bold border-[#22c55e]'
-                      : 'bg-[#14181f] text-gray-300 border-[#262c36] hover:text-white hover:border-[#22c55e]'
+                      ? 'bg-white text-black font-medium border-white'
+                      : 'bg-white/[0.03] text-zinc-400 border-white/[0.08] hover:text-white hover:border-white/[0.16]'
                   }`}
                 >
                   {hub.city} ({hub.code})
@@ -1095,8 +1068,8 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[#ffb000] text-[10px] font-bold shrink-0 mr-1">SOVEREIGNS:</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-zinc-500 text-[11px] shrink-0 mr-1">Sovereigns</span>
             {GEOPOLITICAL_MAP_DATA.map((c) => {
               const isSel = selectedEntity.kind === 'country' && selectedEntity.id === c.id;
               return (
@@ -1104,10 +1077,10 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                   key={c.id}
                   type="button"
                   onClick={() => focusOnCountry(c, true)}
-                  className={`px-1.5 py-0.5 rounded-[2px] border transition-colors cursor-pointer text-[10px] ${
+                  className={`px-2.5 py-1 rounded-full border transition-colors cursor-pointer text-[11px] ${
                     isSel
-                      ? 'bg-[#ff9900] text-black font-bold border-[#ff9900]'
-                      : 'bg-[#14181f] text-gray-400 border-[#262c36] hover:text-gray-200'
+                      ? 'bg-white text-black font-medium border-white'
+                      : 'bg-white/[0.03] text-zinc-400 border-white/[0.08] hover:text-white hover:border-white/[0.16]'
                   }`}
                 >
                   {c.name}
@@ -1118,59 +1091,54 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
         </div>
       </div>
 
-      {/* Right 4 cols: Intelligence Dossier (Financial Hub OR Sovereign Risk Country) */}
-      <div className="lg:col-span-4 bg-[#0f1216] border border-[#262c36] rounded-[2px] p-3 flex flex-col h-full overflow-hidden">
+      {/* Right 4 cols: Intelligence Dossier */}
+      <div className="lg:col-span-4 bg-[#0a0a0a] border border-white/[0.08] rounded-2xl p-5 flex flex-col h-full overflow-hidden">
         {selectedHub ? (
           <>
-            {/* Financial Hub Dossier Header */}
-            <div className="border-b border-[#262c36] pb-3 mb-3">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10px] font-bold text-[#22c55e] uppercase tracking-wider flex items-center gap-1">
-                  <Building2 className="w-3.5 h-3.5" /> GLOBAL FINANCIAL HUB
+            <div className="border-b border-white/[0.06] pb-4 mb-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-medium text-emerald-400 flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5" /> Financial Hub
                 </span>
-                <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-bold font-mono bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/40">
-                  {selectedHub.tier} LIQUIDITY
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium font-mono bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                  {selectedHub.tier} liquidity
                 </span>
               </div>
 
-              <div className="flex items-baseline justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-bold text-gray-100 flex items-center gap-1.5">
-                    <span>{selectedHub.city}</span>
-                    <span className="text-xs font-mono text-[#ffb000]">[{selectedHub.code}]</span>
-                  </h3>
-                  <p className="text-xs text-gray-300 mt-0.5 font-medium leading-snug">
-                    {selectedHub.sessionNote}
-                  </p>
-                </div>
-              </div>
+              <h3 className="text-lg font-semibold text-white tracking-tight flex items-center gap-2">
+                <span>{selectedHub.city}</span>
+                <span className="text-xs font-mono text-zinc-500">{selectedHub.code}</span>
+              </h3>
+              <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+                {selectedHub.sessionNote}
+              </p>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs">
-              <div className="bg-[#08090a] p-2.5 rounded-[2px] border border-[#262c36] grid grid-cols-2 gap-2 text-[11px]">
+            <div className="flex-1 overflow-y-auto space-y-3 pr-1 text-xs">
+              <div className="bg-[#111111] p-4 rounded-xl border border-white/[0.08] grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="text-gray-500 block text-[10px]">PRIMARY EXCHANGE</span>
-                  <span className="font-bold font-mono text-gray-200">{selectedHub.exchange}</span>
+                  <span className="text-zinc-500 block text-[10px]">Primary Exchange</span>
+                  <span className="font-semibold font-mono text-white">{selectedHub.exchange}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block text-[10px]">BENCHMARK INDEX</span>
-                  <span className="font-bold font-mono text-[#ffb000]">{selectedHub.benchmark}</span>
+                  <span className="text-zinc-500 block text-[10px]">Benchmark</span>
+                  <span className="font-semibold font-mono text-indigo-300">{selectedHub.benchmark}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block text-[10px]">COUNTRY CODE</span>
-                  <span className="font-bold font-mono text-gray-200">{selectedHub.countryCode}</span>
+                  <span className="text-zinc-500 block text-[10px]">Country</span>
+                  <span className="font-semibold font-mono text-zinc-200">{selectedHub.countryCode}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block text-[10px]">COORDINATES</span>
-                  <span className="font-bold font-mono tabular-nums text-gray-300">
+                  <span className="text-zinc-500 block text-[10px]">Coordinates</span>
+                  <span className="font-mono tabular-nums text-zinc-300">
                     {selectedHub.lat.toFixed(2)}, {selectedHub.lon.toFixed(2)}
                   </span>
                 </div>
               </div>
 
-              <div className="p-2.5 bg-[#08090a] rounded-[2px] border border-[#262c36]">
-                <div className="text-[11px] font-bold text-[#38bdf8] uppercase mb-2">
-                  HUB BENCHMARK &amp; EXPOSURE TICKERS
+              <div className="p-4 bg-[#111111] rounded-xl border border-white/[0.08]">
+                <div className="text-[11px] font-medium text-zinc-400 mb-2.5">
+                  Exposure Tickers
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {selectedHub.keyTickers.map((sym) => (
@@ -1178,185 +1146,175 @@ export const WorldGeopoliticalMap: React.FC<WorldGeopoliticalMapProps> = ({
                       key={sym}
                       type="button"
                       onClick={() => onSelectStock(sym)}
-                      className="px-2 py-0.5 rounded-[2px] bg-[#14181f] text-gray-200 font-bold font-mono border border-[#262c36] hover:border-[#ff9900] hover:text-[#ffb000] transition-colors text-xs cursor-pointer"
+                      className="px-3 py-1 rounded-full bg-white/[0.05] text-white font-medium font-mono border border-white/[0.08] hover:border-white/25 transition-colors text-xs cursor-pointer"
                     >
-                      {sym} &lt;GO&gt;
+                      {sym} →
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Linked Regional Sovereign Overview */}
-              <div className="p-2.5 bg-[#14181f] rounded-[2px] border border-[#262c36]">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] font-bold text-[#ffb000] uppercase">
-                    REGIONAL MACRO CONTEXT ({selectedCountry.code})
+              <div className="p-4 bg-[#111111] rounded-xl border border-white/[0.08]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] font-medium text-zinc-400">
+                    Macro Context ({selectedCountry.code})
                   </span>
                   {getRiskBadge(selectedCountry.riskLevel)}
                 </div>
-                <p className="text-[11px] text-gray-300 leading-relaxed">{selectedCountry.usMarketImpact}</p>
+                <p className="text-xs text-zinc-300 leading-relaxed">{selectedCountry.usMarketImpact}</p>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[#262c36] mt-2 space-y-1.5">
+            <div className="pt-4 border-t border-white/[0.06] mt-4 space-y-2">
               <button
                 type="button"
                 onClick={() => onSelectCountryForNewsFilter(selectedHub.city)}
-                className="w-full py-1.5 px-3 rounded-[2px] bg-[#ff9900] hover:bg-[#ffb000] text-black font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-full bg-white hover:bg-zinc-200 text-black font-medium text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Filter className="w-3.5 h-3.5" />
-                <span>FILTER YAHOO NEWS TO {selectedHub.city.toUpperCase()}</span>
+                <span>Filter news to {selectedHub.city}</span>
               </button>
               <button
                 type="button"
                 onClick={() => onSelectStock(selectedHub.primaryTicker)}
-                className="w-full py-1 px-3 rounded-[2px] bg-[#14181f] hover:bg-[#1a2029] text-gray-200 border border-[#262c36] hover:border-[#38bdf8] text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2 px-4 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.08] text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Activity className="w-3 h-3 text-[#38bdf8]" />
-                <span>LOAD PRIMARY TICKER {selectedHub.primaryTicker} &lt;GO&gt;</span>
+                <Activity className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Open {selectedHub.primaryTicker} chart</span>
               </button>
             </div>
           </>
         ) : (
           <>
-            {/* Sovereign Risk Dossier Header */}
-            <div className="border-b border-[#262c36] pb-3 mb-3">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10px] font-bold text-[#ffb000] uppercase tracking-wider">
-                  SOVEREIGN RISK DOSSIER
+            <div className="border-b border-white/[0.06] pb-4 mb-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-medium text-zinc-400">
+                  Sovereign Risk Dossier
                 </span>
                 {getRiskBadge(selectedCountry.riskLevel)}
               </div>
 
               <div className="flex items-baseline justify-between gap-2">
                 <div>
-                  <h3 className="text-base font-bold text-gray-100 flex items-center gap-1.5">
+                  <h3 className="text-lg font-semibold text-white tracking-tight flex items-center gap-2">
                     <span>{selectedCountry.name}</span>
-                    <span className="text-xs font-mono text-gray-500">[{selectedCountry.code}]</span>
+                    <span className="text-xs font-mono text-zinc-500">{selectedCountry.code}</span>
                   </h3>
-                  <p className="text-xs text-gray-300 mt-0.5 font-medium leading-snug">
+                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                     {selectedCountry.headline}
                   </p>
                 </div>
                 <div className="text-right shrink-0">
-                  <span className="text-2xl font-bold font-mono tabular-nums text-[#ffb000] block">
+                  <span className="text-3xl font-semibold font-mono tabular-nums text-white block tracking-tight">
                     {selectedCountry.riskScore}
                   </span>
-                  <span className="text-[9px] text-gray-500">COMPOSITE RISK</span>
+                  <span className="text-[10px] text-zinc-500">Risk score</span>
                 </div>
               </div>
             </div>
 
-            {/* Country Dossier Scrollable Body */}
-            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs">
-              <div className="bg-[#08090a] p-2.5 rounded-[2px] border border-[#262c36] grid grid-cols-2 gap-2 text-[11px]">
+            <div className="flex-1 overflow-y-auto space-y-3 pr-1 text-xs">
+              <div className="bg-[#111111] p-4 rounded-xl border border-white/[0.08] grid grid-cols-2 gap-3">
                 <div>
-                  <span className="text-gray-500 block text-[10px]">SOVEREIGN 10Y YIELD</span>
-                  <span className="font-bold font-mono tabular-nums text-gray-200">
+                  <span className="text-zinc-500 block text-[10px]">10Y Yield</span>
+                  <span className="font-semibold font-mono tabular-nums text-white">
                     {selectedCountry.tenYearYield}
                   </span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block text-[10px]">BENCHMARK INDEX</span>
-                  <span className="font-bold text-gray-200">{selectedCountry.benchmarkIndex}</span>
+                  <span className="text-zinc-500 block text-[10px]">Benchmark</span>
+                  <span className="font-semibold text-zinc-200">{selectedCountry.benchmarkIndex}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block text-[10px]">INDEX 24H DELTA</span>
+                  <span className="text-zinc-500 block text-[10px]">24H Delta</span>
                   <span
-                    className={`font-bold font-mono tabular-nums ${
+                    className={`font-semibold font-mono tabular-nums ${
                       selectedCountry.benchmarkChange.startsWith('+')
-                        ? 'text-[#22c55e]'
-                        : 'text-[#ef4444]'
+                        ? 'text-emerald-400'
+                        : 'text-rose-400'
                     }`}
                   >
                     {selectedCountry.benchmarkChange}
                   </span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block text-[10px]">NATIONAL CURRENCY</span>
-                  <span className="font-bold font-mono text-gray-200">{selectedCountry.currency}</span>
+                  <span className="text-zinc-500 block text-[10px]">Currency</span>
+                  <span className="font-semibold font-mono text-zinc-200">{selectedCountry.currency}</span>
                 </div>
               </div>
 
-              {/* Active Geopolitical Events */}
               <div>
-                <h4 className="text-[11px] font-bold uppercase tracking-wider mb-1.5 flex items-center gap-1 text-[#ffb000]">
-                  <Flame className="w-3.5 h-3.5" />
-                  Active Real-Time Flashpoints
+                <h4 className="text-xs font-medium mb-2 flex items-center gap-1.5 text-zinc-300">
+                  <Flame className="w-3.5 h-3.5 text-rose-400" />
+                  Active Flashpoints
                 </h4>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {selectedCountry.activeEvents.map((event, idx) => (
                     <div
                       key={idx}
-                      className="bg-[#14181f] p-2 rounded-[2px] border border-[#262c36] text-gray-300 text-[11px] leading-relaxed flex items-start gap-1.5"
+                      className="bg-[#111111] p-3 rounded-xl border border-white/[0.06] text-zinc-300 text-xs leading-relaxed flex items-start gap-2"
                     >
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#ff9900] shrink-0 mt-1.5" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0 mt-1.5" />
                       <span>{event}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Potential Impact on U.S. Stock Market */}
-              <div className="p-2.5 bg-[#14181f] rounded-[2px] border border-[#262c36]">
-                <h4 className="text-[11px] font-bold text-[#38bdf8] uppercase tracking-wider mb-1 flex items-center gap-1">
+              <div className="p-4 bg-[#111111] rounded-xl border border-white/[0.08]">
+                <h4 className="text-xs font-medium text-indigo-300 mb-1.5 flex items-center gap-1.5">
                   <Zap className="w-3.5 h-3.5" />
-                  Potential Impact on U.S. Stock Market
+                  U.S. Market Impact
                 </h4>
-                <p className="text-xs text-gray-200 leading-relaxed font-medium">
+                <p className="text-xs text-zinc-300 leading-relaxed">
                   {selectedCountry.usMarketImpact}
                 </p>
               </div>
 
-              {/* Actionable Trade Advice & Contagion Equities */}
-              <div className="p-2.5 bg-[#08090a] rounded-[2px] border border-[#262c36]">
+              <div className="p-4 bg-[#111111] rounded-xl border border-white/[0.08]">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-bold text-gray-300 uppercase">
-                    ALGORITHMIC MARKET ADVICE
+                  <span className="text-xs font-medium text-zinc-300">
+                    Algo Advice
                   </span>
                   {getActionBadge(selectedCountry.advisedAction)}
                 </div>
 
-                <div className="text-[11px] text-gray-400 mb-2">
-                  Recommended Focus:{' '}
-                  <strong className="text-white font-mono">{selectedCountry.primaryActionTarget}</strong> in
-                  response to {selectedCountry.name} developments.
+                <div className="text-xs text-zinc-400 mb-3">
+                  Focus: <strong className="text-white font-mono">{selectedCountry.primaryActionTarget}</strong>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                  <span className="text-[10px] text-gray-500">EXPOSURE TICKERS:</span>
+                <div className="flex flex-wrap items-center gap-1.5">
                   {selectedCountry.keyTickers.map((sym) => (
                     <button
                       key={sym}
                       type="button"
                       onClick={() => onSelectStock(sym)}
-                      className="px-2 py-0.5 rounded-[2px] bg-[#14181f] text-gray-200 font-bold font-mono border border-[#262c36] hover:border-[#ff9900] hover:text-[#ffb000] transition-colors text-xs cursor-pointer"
+                      className="px-2.5 py-1 rounded-full bg-white/[0.05] text-white font-medium font-mono border border-white/[0.08] hover:border-white/25 transition-colors text-xs cursor-pointer"
                     >
-                      {sym} &lt;GO&gt;
+                      {sym} →
                     </button>
                   ))}
                 </div>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="pt-3 border-t border-[#262c36] mt-2 space-y-1.5">
+            <div className="pt-4 border-t border-white/[0.06] mt-4 space-y-2">
               <button
                 type="button"
                 onClick={() => onSelectCountryForNewsFilter(selectedCountry.code)}
-                className="w-full py-1.5 px-3 rounded-[2px] bg-[#ff9900] hover:bg-[#ffb000] text-black font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-full bg-white hover:bg-zinc-200 text-black font-medium text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Filter className="w-3.5 h-3.5" />
-                <span>FILTER TERMINAL NEWS TO {selectedCountry.code}</span>
+                <span>Filter news to {selectedCountry.code}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleSimulateShock(selectedCountry.name)}
-                className="w-full py-1 px-3 rounded-[2px] bg-[#14181f] hover:bg-[#1a2029] text-gray-300 border border-[#262c36] hover:border-[#ff9900] text-[11px] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2 px-4 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.08] text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Activity className="w-3 h-3 text-[#ff9900]" />
-                <span>SIMULATE GEOPOLITICAL SHOCK</span>
+                <Activity className="w-3.5 h-3.5 text-rose-400" />
+                <span>Simulate shock</span>
               </button>
             </div>
           </>

@@ -116,7 +116,7 @@ interface TrendAnalyzeApiResponse {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TerminalTab>('dashboard');
-  const [themeColor, setThemeColor] = useState<ThemeColor>('amber');
+  const [themeColor, setThemeColor] = useState<ThemeColor>('monochrome');
   const [stocks, setStocks] = useState<StockTicker[]>(() =>
     INITIAL_STOCKS.map((s) => ({
       ...s,
@@ -1071,8 +1071,8 @@ export default function App() {
   }, [forex]);
 
   return (
-    <div className="min-h-screen bg-[#000000] text-[#e5e7eb] flex flex-col antialiased">
-      {/* Bloomberg Header Bar with Command Prompt & Theme picker */}
+    <div className="min-h-screen bg-black text-white flex flex-col antialiased ambient-grid-bg">
+      {/* Sleek Translucent Navigation Header */}
       <TerminalHeader
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -1097,16 +1097,16 @@ export default function App() {
         marketStatus={marketStatus}
       />
 
-      {/* Real-Time Sync Confirmation Banner */}
+      {/* Real-Time Sync Confirmation Toast */}
       {syncToast && (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-[#0f1216] border border-[#ff9900] text-gray-100 text-xs px-3.5 py-1.5 rounded-[2px] flex items-center gap-2 pointer-events-none font-mono tabular-nums">
-          <CheckCircle2 className="w-4 h-4 text-[#ff9900]" />
-          <span className="font-bold text-[#ffb000]">REAL-TIME SYNC:</span>
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-[#0a0a0a]/95 backdrop-blur-xl border border-white/[0.14] text-zinc-100 text-xs px-4 py-2 rounded-full flex items-center gap-2 pointer-events-none font-mono tabular-nums shadow-2xl">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+          <span className="text-zinc-400">Synced ·</span>
           <span>{syncToast}</span>
         </div>
       )}
 
-      {/* Continuous Live Ticker Tape Ribbon */}
+      {/* Minimal Horizontal Market Strip */}
       <TickerRibbon
         stocks={stocks}
         selectedSymbol={selectedStockSymbol}
@@ -1115,9 +1115,9 @@ export default function App() {
       />
 
       {/* Main View Area */}
-      <main className="flex-1 p-2.5 overflow-hidden flex flex-col">
+      <main className="flex-1 w-full max-w-[1680px] mx-auto px-4 lg:px-6 py-5 overflow-hidden flex flex-col">
         {activeTab === 'dashboard' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 overflow-y-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 overflow-y-auto">
             {/* Left 7 cols: Algorithmic News Volatility List & Time-Series Trend Intelligence */}
             <div className="lg:col-span-7 flex flex-col min-h-[500px]">
               <NewsVolatilityFeed
@@ -1138,8 +1138,8 @@ export default function App() {
               />
             </div>
 
-            {/* Right 5 cols: Live Finnhub -> Gemini-4-Hydrogen Panel, Real Candle Chart Station & Quick Radar */}
-            <div className="lg:col-span-5 flex flex-col gap-2 min-h-[500px]">
+            {/* Right 5 cols: Live Finnhub Quote Panel, Compact Chart Station & Bento Quick Links */}
+            <div className="lg:col-span-5 flex flex-col gap-5 min-h-[500px]">
               <FinnhubQuotePanel
                 symbol={selectedStockSymbol}
                 finnhubSymbol={mapToFinnhubSymbol(selectedStockSymbol)}
@@ -1173,46 +1173,46 @@ export default function App() {
                 />
               </div>
 
-              <div className="bg-[#0f1216] border border-[#262c36] rounded-[2px] p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <button
                   type="button"
                   onClick={() => setActiveTab('map')}
-                  className="text-left bg-[#14181f] hover:bg-[#1a2029] p-2.5 rounded-[2px] border border-[#262c36] hover:border-[#ff9900] transition-colors cursor-pointer flex flex-col justify-between group"
+                  className="text-left bg-[#0a0a0a] hover:bg-[#111111] p-5 rounded-2xl border border-white/[0.08] hover:border-white/[0.16] transition-all cursor-pointer flex flex-col justify-between group"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-bold text-[#38bdf8] flex items-center gap-1">
-                        <Globe2 className="w-3.5 h-3.5" /> WORLD MAP INTELLIGENCE
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-medium text-white flex items-center gap-2">
+                        <Globe2 className="w-4 h-4 text-indigo-400" /> World Map
                       </span>
-                      <ArrowUpRight className="w-3 h-3 text-gray-500 group-hover:text-[#ff9900] transition-colors" />
+                      <ArrowUpRight className="w-4 h-4 text-zinc-500 group-hover:text-white transition-colors" />
                     </div>
-                    <p className="text-[11px] text-gray-300">
-                      10 Active Global Flashpoints tracking Taiwan, Hormuz, Russia, &amp; Fed Rate transmission.
+                    <p className="text-xs text-zinc-400 leading-relaxed">
+                      10 global flashpoints tracking Taiwan, Hormuz, Russia, and Fed rate transmission.
                     </p>
                   </div>
-                  <span className="text-[10px] text-[#ffb000] font-bold mt-2">
-                    OPEN MAP &lt;GO&gt; &rarr;
+                  <span className="text-xs text-indigo-300 font-medium mt-4">
+                    Explore map →
                   </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('forex')}
-                  className="text-left bg-[#14181f] hover:bg-[#1a2029] p-2.5 rounded-[2px] border border-[#262c36] hover:border-[#00c805] transition-colors cursor-pointer flex flex-col justify-between group"
+                  className="text-left bg-[#0a0a0a] hover:bg-[#111111] p-5 rounded-2xl border border-white/[0.08] hover:border-white/[0.16] transition-all cursor-pointer flex flex-col justify-between group"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-bold text-[#22c55e] flex items-center gap-1">
-                        <DollarSign className="w-3.5 h-3.5" /> FOREX MATRIX
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-medium text-white flex items-center gap-2">
+                        <DollarSign className="w-4 h-4 text-emerald-400" /> Forex Matrix
                       </span>
-                      <ArrowUpRight className="w-3 h-3 text-gray-500 group-hover:text-[#22c55e] transition-colors" />
+                      <ArrowUpRight className="w-4 h-4 text-zinc-500 group-hover:text-white transition-colors" />
                     </div>
-                    <div className="text-[11px] text-gray-300 font-mono tabular-nums">
+                    <div className="text-xs text-zinc-400 font-mono tabular-nums leading-relaxed">
                       {fxSummaryLine}
                     </div>
                   </div>
-                  <span className="text-[10px] text-[#22c55e] font-bold mt-2">
-                    OPEN MATRIX &lt;GO&gt; &rarr;
+                  <span className="text-xs text-emerald-400 font-medium mt-4">
+                    Open matrix →
                   </span>
                 </button>
               </div>
@@ -1308,35 +1308,35 @@ export default function App() {
 
       {/* Floating Push Notification Toast */}
       {activeToast && (
-        <div className="fixed bottom-4 right-4 max-w-sm w-full bg-[#0f1216] border border-[#ff9900] rounded-[2px] p-3 z-50">
-          <div className="flex items-start justify-between gap-2 mb-1">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#ff3b30]"></span>
-              <span className="text-[10px] font-bold font-mono text-[#ff3b30] bg-[#ff3b30]/15 px-1.5 py-0.5 rounded-[2px] border border-[#ff3b30]/50">
+        <div className="fixed bottom-5 right-5 max-w-sm w-full bg-[#0a0a0a]/95 backdrop-blur-xl border border-white/[0.14] rounded-2xl p-4 z-50 shadow-2xl">
+          <div className="flex items-start justify-between gap-2 mb-1.5">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-rose-400"></span>
+              <span className="text-[10px] font-mono font-medium text-rose-300 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20">
                 {activeToast.urgency} ALERT
               </span>
             </div>
-            <button onClick={() => setActiveToast(null)} className="text-gray-400 hover:text-white">
-              <X className="w-3.5 h-3.5" />
+            <button onClick={() => setActiveToast(null)} className="text-zinc-500 hover:text-white transition-colors">
+              <X className="w-4 h-4" />
             </button>
           </div>
 
-          <h4 className="text-xs font-bold text-gray-100">{activeToast.title}</h4>
-          <p className="text-[11px] text-gray-300 mt-1 leading-snug">{activeToast.message}</p>
+          <h4 className="text-sm font-semibold text-white">{activeToast.title}</h4>
+          <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{activeToast.message}</p>
 
           {activeToast.symbol && (
-            <div className="mt-2 pt-2 border-t border-[#262c36] flex items-center justify-between text-[11px]">
+            <div className="mt-3 pt-3 border-t border-white/[0.08] flex items-center justify-between text-xs">
               <button
                 type="button"
                 onClick={() => {
                   handleQuickSearchStock(activeToast.symbol!);
                   setActiveToast(null);
                 }}
-                title={`Open ${activeToast.symbol} in STK CHARTS <GO>`}
-                className="text-gray-400 hover:text-[#ffb000] px-1.5 py-0.5 rounded-[2px] border border-transparent hover:border-[#ff9900]/60 hover:bg-[#ff9900]/10 transition-colors cursor-pointer"
+                title={`Open ${activeToast.symbol} chart`}
+                className="text-zinc-400 hover:text-white px-2 py-1 rounded-full hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
                 Target:{' '}
-                <strong className="text-[#ffb000] font-mono underline decoration-[#ffb000]/40 underline-offset-2">
+                <strong className="text-white font-mono underline decoration-white/30 underline-offset-2">
                   {activeToast.symbol}
                 </strong>
               </button>
@@ -1345,9 +1345,9 @@ export default function App() {
                   handleQuickSearchStock(activeToast.symbol!);
                   setActiveToast(null);
                 }}
-                className="px-2 py-0.5 rounded-[2px] bg-[#ff9900] text-black font-bold hover:bg-[#ffb000] cursor-pointer"
+                className="px-3 py-1 rounded-full bg-white text-black font-medium hover:bg-zinc-200 cursor-pointer transition-colors"
               >
-                VIEW CHART &lt;GO&gt;
+                View Chart →
               </button>
             </div>
           )}

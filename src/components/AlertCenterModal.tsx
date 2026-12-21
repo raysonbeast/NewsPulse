@@ -3,19 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
-import { 
-  Bell, 
-  ShieldAlert, 
-  Volume2, 
-  VolumeX, 
-  X, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Settings, 
+import React from 'react';
+import {
+  ShieldAlert,
+  Volume2,
+  VolumeX,
+  X,
+  CheckCircle2,
   Trash2,
-  Clock,
-  Sparkles
+  Clock
 } from 'lucide-react';
 import { playTerminalAlertSound } from '../data/marketData';
 
@@ -63,92 +59,93 @@ export const AlertCenterModal: React.FC<AlertCenterModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4 select-none">
-      <div className="bg-[#0f1216] border border-[#262c36] rounded-[2px] max-w-xl w-full flex flex-col max-h-[85vh] overflow-hidden">
+    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 select-none">
+      <div className="bg-[#0a0a0a] border border-white/[0.12] rounded-2xl max-w-xl w-full flex flex-col max-h-[85vh] overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="p-3 border-b border-[#262c36] bg-[#08090a] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-[2px] bg-[#ff3b30]/15 text-[#ff3b30] border border-[#ff3b30]/40">
+        <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center">
               <ShieldAlert className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#ff9900] uppercase tracking-wider">
-                NewsPulse Real-Time Push Notification Dispatcher
+              <h3 className="text-base font-semibold text-white tracking-tight">
+                Alert Dispatcher
               </h3>
-              <p className="text-[11px] text-gray-400">
-                Automated audio alerts &amp; OS desktop push notifications on market shocks
+              <p className="text-xs text-zinc-400">
+                Audio chimes and desktop notifications for market shocks
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="text-gray-400 hover:text-white p-1 rounded-[2px] hover:bg-[#14181f] transition-colors cursor-pointer"
+            className="text-zinc-400 hover:text-white p-2 rounded-full hover:bg-white/[0.06] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Settings Bar */}
-        <div className="p-3 bg-[#08090a] border-b border-[#262c36] grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          {/* OS Push Notification Permission */}
-          <div className="p-2.5 bg-[#14181f] rounded-[2px] border border-[#262c36] flex flex-col justify-between">
+        <div className="p-5 bg-black/40 border-b border-white/[0.08] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="p-4 bg-[#111111] rounded-xl border border-white/[0.08] flex flex-col justify-between">
             <div>
-              <span className="text-[10px] text-gray-400 block uppercase font-bold">DESKTOP PUSH NOTIFICATIONS</span>
-              <p className="text-[11px] text-gray-300 mt-1">
-                Receive instant browser background notifications when critical volatility events break.
+              <span className="text-[11px] text-zinc-400 block font-medium">Desktop Notifications</span>
+              <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+                Receive browser alerts when high-volatility events break.
               </p>
             </div>
             <button
+              type="button"
               onClick={onRequestNotifications}
-              className={`mt-2 py-1 px-2 rounded-[2px] font-bold text-[11px] transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`mt-3 py-2 px-3 rounded-full font-medium text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                 notificationsEnabled
-                  ? 'bg-[#00c805]/15 text-[#22c55e] border border-[#00c805]/50'
-                  : 'bg-[#ff9900] text-black hover:bg-[#ffb000]'
+                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                  : 'bg-white text-black hover:bg-zinc-200'
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{notificationsEnabled ? 'NOTIFICATIONS ACTIVE' : 'ENABLE DESKTOP PUSH'}</span>
+              <span>{notificationsEnabled ? 'Active' : 'Enable Notifications'}</span>
             </button>
           </div>
 
-          {/* Audio Chime Configuration */}
-          <div className="p-2.5 bg-[#14181f] rounded-[2px] border border-[#262c36] flex flex-col justify-between">
+          <div className="p-4 bg-[#111111] rounded-xl border border-white/[0.08] flex flex-col justify-between">
             <div>
-              <span className="text-[10px] text-gray-400 block uppercase font-bold">TERMINAL AUDIO CHIMES</span>
-              <p className="text-[11px] text-gray-300 mt-1">
-                Synthesized multi-tone dual frequency audio alerts for traders during session spikes.
+              <span className="text-[11px] text-zinc-400 block font-medium">Audio Chimes</span>
+              <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+                Synthesized chime cues during rapid session spikes.
               </p>
             </div>
 
-            <div className="flex items-center gap-2 mt-2">
+            <div className="flex items-center gap-2 mt-3">
               <button
+                type="button"
                 onClick={onToggleAudio}
-                className={`flex-1 py-1 px-2 rounded-[2px] font-bold text-[11px] transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+                className={`flex-1 py-2 px-3 rounded-full font-medium text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                   audioEnabled
-                    ? 'bg-[#00c805]/15 text-[#22c55e] border border-[#00c805]/50'
-                    : 'bg-[#08090a] text-gray-300 border border-[#262c36] hover:text-white'
+                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                    : 'bg-white/[0.04] text-zinc-300 border border-white/[0.08] hover:text-white'
                 }`}
               >
                 {audioEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                <span>{audioEnabled ? 'SOUND ON' : 'SOUND MUTED'}</span>
+                <span>{audioEnabled ? 'On' : 'Muted'}</span>
               </button>
               <button
+                type="button"
                 onClick={() => handleTestSound('critical')}
-                className="py-1 px-2 rounded-[2px] bg-[#08090a] hover:bg-[#1b2029] text-gray-200 text-[10px] border border-[#262c36] cursor-pointer"
-                title="Test synthesized chime"
+                className="py-2 px-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 text-xs border border-white/[0.08] cursor-pointer transition-colors"
               >
-                TEST CHIME
+                Test
               </button>
             </div>
           </div>
         </div>
 
-        {/* Volatility Threshold Filter Slider */}
-        <div className="px-3 py-2 bg-[#0f1216] border-b border-[#262c36] flex items-center justify-between text-xs tabular-nums">
+        {/* Volatility Threshold Slider */}
+        <div className="px-6 py-3.5 border-b border-white/[0.08] flex items-center justify-between text-xs tabular-nums">
           <div className="flex items-center gap-2">
-            <span className="text-gray-400 text-[11px] font-semibold">ALERT VOLATILITY THRESHOLD:</span>
-            <span className="font-mono font-bold text-[#ffb000]">&gt;{volatilityThreshold}%</span>
+            <span className="text-zinc-400">Volatility threshold</span>
+            <span className="font-mono font-semibold text-white">&gt;{volatilityThreshold}%</span>
           </div>
           <input
             type="range"
@@ -157,62 +154,64 @@ export const AlertCenterModal: React.FC<AlertCenterModalProps> = ({
             step={5}
             value={volatilityThreshold}
             onChange={(e) => onUpdateThreshold(parseInt(e.target.value, 10))}
-            className="w-36 accent-[#ff9900]"
+            className="w-40 accent-indigo-400"
           />
         </div>
 
         {/* Alert Stream Feed */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-2">
-          <div className="flex items-center justify-between text-[11px] text-gray-400 mb-1 tabular-nums">
-            <span className="font-bold">ACTIVE URGENT DISPATCHES ({alerts.length})</span>
+        <div className="flex-1 overflow-y-auto p-5 space-y-3">
+          <div className="flex items-center justify-between text-xs text-zinc-400 mb-1 tabular-nums">
+            <span className="font-medium">Active Dispatches ({alerts.length})</span>
             {alerts.length > 0 && (
               <button
+                type="button"
                 onClick={onClearAlerts}
-                className="text-[#ef4444] hover:text-[#ff3b30] flex items-center gap-1 text-[10px] cursor-pointer"
+                className="text-rose-400 hover:text-rose-300 flex items-center gap-1 text-xs cursor-pointer"
               >
-                <Trash2 className="w-3 h-3" /> Clear All
+                <Trash2 className="w-3.5 h-3.5" /> Clear all
               </button>
             )}
           </div>
 
           {alerts.length === 0 ? (
-            <div className="p-8 text-center text-gray-500 text-xs">
-              No pending market shock alerts. Terminal monitoring continues on background feed.
+            <div className="p-10 text-center text-zinc-500 text-xs border border-dashed border-white/[0.08] rounded-xl">
+              No active market shock alerts. Background monitoring is live.
             </div>
           ) : (
             alerts.map((alert) => (
               <div
                 key={alert.id}
-                className="p-2.5 rounded-[2px] bg-[#14181f] border border-[#262c36] hover:border-[#ff9900] transition-colors"
+                className="p-4 rounded-xl bg-[#111111] border border-white/[0.08] hover:border-white/[0.16] transition-colors"
               >
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <div className="flex items-center gap-2">
-                    <span className="px-1.5 py-0.2 rounded-[2px] bg-[#ff3b30]/15 text-[#ff3b30] border border-[#ff3b30]/50 text-[9px] font-bold">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20 text-[10px] font-medium shrink-0">
                       {alert.urgency}
                     </span>
-                    <h4 className="text-xs font-bold text-gray-100">{alert.title}</h4>
+                    <h4 className="text-xs font-semibold text-white truncate">{alert.title}</h4>
                   </div>
-                  <span className="text-[10px] font-mono text-gray-400 flex items-center gap-1 tabular-nums">
-                    <Clock className="w-3 h-3 text-[#4ea8de]" /> {alert.timestamp}
+                  <span className="text-[11px] font-mono text-zinc-500 flex items-center gap-1 tabular-nums shrink-0">
+                    <Clock className="w-3 h-3" /> {alert.timestamp}
                   </span>
                 </div>
 
-                <p className="text-[11px] text-gray-300 leading-relaxed">{alert.message}</p>
+                <p className="text-xs text-zinc-400 leading-relaxed">{alert.message}</p>
 
                 {alert.symbol && (
-                  <div className="mt-2 flex items-center gap-2 text-[10px] font-mono">
-                    <span className="text-gray-500">AFFECTED ASSET:</span>
+                  <div className="mt-3 flex items-center gap-2 text-xs font-mono">
+                    <span className="text-zinc-500">Asset</span>
                     <button
+                      type="button"
                       onClick={() => {
                         onSelectStock(alert.symbol!);
                         onClose();
                       }}
-                      className="px-1.5 py-0.5 rounded-[2px] bg-[#ff9900]/15 text-[#ffb000] font-bold hover:underline cursor-pointer"
+                      className="px-2.5 py-0.5 rounded-full bg-white/[0.06] text-white font-medium hover:bg-white/[0.12] transition-colors cursor-pointer"
                     >
-                      {alert.symbol} &lt;GO&gt;
+                      {alert.symbol} →
                     </button>
                     {alert.action && (
-                      <span className="font-bold text-white px-1 py-0.2 rounded-[2px] bg-[#08090a] border border-[#262c36]">
+                      <span className="text-zinc-300 px-2 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.08]">
                         {alert.action}
                       </span>
                     )}
@@ -224,12 +223,13 @@ export const AlertCenterModal: React.FC<AlertCenterModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-2.5 border-t border-[#262c36] bg-[#08090a] flex justify-end">
+        <div className="px-6 py-4 border-t border-white/[0.08] flex justify-end">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-1 rounded-[2px] bg-[#14181f] border border-[#262c36] text-gray-200 text-xs hover:border-[#ff9900] hover:text-[#ffb000] transition-colors cursor-pointer"
+            className="px-5 py-2 rounded-full bg-white/[0.06] border border-white/[0.1] text-white text-xs font-medium hover:bg-white/[0.12] transition-colors cursor-pointer"
           >
-            DISMISS
+            Done
           </button>
         </div>
       </div>

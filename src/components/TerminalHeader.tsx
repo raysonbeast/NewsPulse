@@ -3,26 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
-import { 
-  Terminal, 
-  Globe2, 
-  TrendingUp, 
-  Newspaper, 
-  DollarSign, 
-  Bell, 
-  Volume2, 
-  VolumeX, 
-  Search, 
-  Clock, 
-  Activity, 
-  ShieldAlert,
-  Moon,
-  Sun,
-  Flame,
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Globe2,
+  TrendingUp,
+  DollarSign,
+  Bell,
+  Volume2,
+  VolumeX,
+  Search,
+  Clock,
+  Activity,
   RefreshCw,
-  Radio,
-  Zap,
   LogIn,
   LogOut,
   Layers
@@ -65,8 +57,6 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
   onThemeChange,
   audioEnabled,
   onToggleAudio,
-  notificationsEnabled,
-  onRequestNotifications,
   onExecuteCommand,
   onOpenAlertModal,
   unreadAlertCount,
@@ -85,6 +75,7 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
   const [liveMarketStatus, setLiveMarketStatus] = useState<UsMarketStatus>(() =>
     marketStatus ?? getUsEquityMarketStatus()
   );
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (marketStatus) {
@@ -107,6 +98,17 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
     return () => clearInterval(interval);
   }, [timezone]);
 
+  useEffect(() => {
+    const handleShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
+
   const commandSuggestions = React.useMemo(() => {
     const q = normalizeTickerInput(commandInput);
     if (!q || ['TOP', 'MAP', 'WORLD', 'CHART', 'STK', 'SECTOR', 'SECTORS', 'FX', 'CURR', 'ALERT', 'ALERTS', 'REFRESH', 'SYNC', 'HOME'].includes(q)) {
@@ -122,7 +124,6 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
 
     if (audioEnabled) playTerminalAlertSound('tick');
 
-    // Process Bloomberg style commands
     if (trimmed === 'REFRESH' || trimmed === 'REFRESH <GO>' || trimmed === 'SYNC' || trimmed === 'R') {
       onRefreshAll();
     } else if (trimmed === 'TOP' || trimmed === 'TOP <GO>' || trimmed === 'HOME') {
@@ -138,7 +139,6 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
     } else if (trimmed === 'ALERT' || trimmed === 'ALERTS' || trimmed === 'ALERT <GO>') {
       onOpenAlertModal();
     } else {
-      // Treat as stock symbol lookup (e.g. NVDA <GO>, COST <GO>, BRK.B)
       const cleanSymbol = normalizeTickerInput(trimmed);
       if (cleanSymbol) {
         onQuickSearchStock(cleanSymbol);
@@ -149,339 +149,205 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
     setCommandInput('');
   };
 
-  const themeColors = {
+  const accentStyles = {
+    monochrome: {
+      text: 'text-white',
+      dot: 'bg-indigo-400',
+      activeNav: 'bg-white text-black font-semibold shadow-sm',
+      primaryBtn: 'bg-white text-black hover:bg-zinc-200'
+    },
     amber: {
-      accent: 'text-[#ff9900]',
-      bgAccent: 'bg-[#ff9900]',
-      borderAccent: 'border-[#ff9900]/70',
-      activeTabBg: 'bg-[#ff9900] text-black border-[#ff9900] font-bold'
+      text: 'text-amber-300',
+      dot: 'bg-amber-400',
+      activeNav: 'bg-amber-400 text-black font-semibold',
+      primaryBtn: 'bg-amber-400 text-black hover:bg-amber-300'
     },
     green: {
-      accent: 'text-[#00c805]',
-      bgAccent: 'bg-[#00c805]',
-      borderAccent: 'border-[#00c805]/70',
-      activeTabBg: 'bg-[#00c805] text-black border-[#00c805] font-bold'
+      text: 'text-emerald-300',
+      dot: 'bg-emerald-400',
+      activeNav: 'bg-emerald-400 text-black font-semibold',
+      primaryBtn: 'bg-emerald-400 text-black hover:bg-emerald-300'
     },
     cyan: {
-      accent: 'text-[#38bdf8]',
-      bgAccent: 'bg-[#38bdf8]',
-      borderAccent: 'border-[#38bdf8]/70',
-      activeTabBg: 'bg-[#38bdf8] text-black border-[#38bdf8] font-bold'
-    },
-    monochrome: {
-      accent: 'text-white',
-      bgAccent: 'bg-white',
-      borderAccent: 'border-white/70',
-      activeTabBg: 'bg-white text-black border-white font-bold'
+      text: 'text-indigo-300',
+      dot: 'bg-indigo-400',
+      activeNav: 'bg-indigo-400 text-black font-semibold',
+      primaryBtn: 'bg-indigo-400 text-black hover:bg-indigo-300'
     }
   }[themeColor];
 
+  const navItems: Array<{ id: TerminalTab; label: string; icon: React.ReactNode }> = [
+    { id: 'dashboard', label: 'Top', icon: <Activity className="w-3.5 h-3.5" /> },
+    { id: 'map', label: 'World Map', icon: <Globe2 className="w-3.5 h-3.5" /> },
+    { id: 'chart', label: 'Stock Charts', icon: <TrendingUp className="w-3.5 h-3.5" /> },
+    { id: 'sectors', label: 'Sectors', icon: <Layers className="w-3.5 h-3.5" /> },
+    { id: 'forex', label: 'Forex Matrix', icon: <DollarSign className="w-3.5 h-3.5" /> }
+  ];
+
   return (
-    <header className="border-b border-[#262c36] bg-[#08090a] sticky top-0 z-40 select-none">
-      {/* Top micro status bar */}
-      <div className="flex items-center justify-between px-3 py-1 text-[11px] bg-[#000000] border-b border-[#262c36] text-gray-400">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2 font-bold tracking-tight whitespace-nowrap shrink-0">
-            <span className={`text-xs font-extrabold tracking-wider uppercase ${themeColors.accent}`}>
+    <header className="sticky top-0 z-40 select-none backdrop-blur-md bg-black/75 border-b border-white/10">
+      {/* Main sleek navigation bar (single row on md+, clean stacked search row on mobile) */}
+      <div className="max-w-[1680px] mx-auto px-4 lg:px-6 py-2.5 md:py-0 md:h-14 flex flex-wrap md:flex-nowrap items-center justify-between gap-2.5 md:gap-3">
+        {/* Brand */}
+        <div className="flex items-center gap-4 shrink-0">
+          <button
+            type="button"
+            onClick={() => onTabChange('dashboard')}
+            className="flex items-center gap-2.5 cursor-pointer group"
+          >
+            <span className={`w-2 h-2 rounded-full ${accentStyles.dot}`} />
+            <span className={`text-[15px] font-semibold tracking-tight ${accentStyles.text}`}>
               NewsPulse
             </span>
-            <span className="text-[#262c36]">|</span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 hidden sm:inline">
-              TERMINAL EQUITY &amp; MACRO WORKSTATION
-            </span>
-          </div>
+          </button>
 
-          <div className="hidden md:flex items-center gap-1.5 text-[10px] font-mono tabular-nums">
-            <span
-              data-testid="nyse-market-status"
-              title={`Regular Hours: 9:30 AM – 4:00 PM ET (Mon–Fri). Current NY time: ${liveMarketStatus.etTimeLabel}`}
-              className={`px-1.5 py-0.5 rounded-[2px] border font-semibold ${
-                liveMarketStatus.nyse === 'OPEN'
-                  ? 'bg-[#00c805]/15 text-[#22c55e] border-[#00c805]/50'
-                  : 'bg-[#14181f] text-gray-400 border-[#262c36]'
-              }`}
-            >
-              NYSE: {liveMarketStatus.nyse}
-            </span>
-            <span
-              data-testid="nasdaq-market-status"
-              title={`Regular Hours: 9:30 AM – 4:00 PM ET (Mon–Fri). Current NY time: ${liveMarketStatus.etTimeLabel}`}
-              className={`px-1.5 py-0.5 rounded-[2px] border font-semibold ${
-                liveMarketStatus.nasdaq === 'OPEN'
-                  ? 'bg-[#00c805]/15 text-[#22c55e] border-[#00c805]/50'
-                  : 'bg-[#14181f] text-gray-400 border-[#262c36]'
-              }`}
-            >
-              NASDAQ: {liveMarketStatus.nasdaq}
-            </span>
-            <span className="px-1.5 py-0.5 rounded-[2px] bg-[#14181f] text-gray-400 border border-[#262c36] font-semibold">
-              TYO: CLOSED
-            </span>
-            <span className="px-1.5 py-0.5 rounded-[2px] bg-[#14181f] text-[#ffb000] border border-[#262c36] font-semibold">
-              FOREX: 24H
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Live stream status indicator and frequency control */}
-          <div className="flex items-center gap-1.5 bg-[#0f1216] px-2 py-0.5 rounded-[2px] border border-[#262c36] text-[10px] tabular-nums">
-            <span
-              className={`inline-block h-1.5 w-1.5 rounded-[1px] ${
-                streamSpeed === 'paused' ? 'bg-[#facc15]' : 'bg-[#00c805]'
-              }`}
-            />
-            <span className="text-gray-400 font-semibold">FEED:</span>
-            <button
-              type="button"
-              onClick={() => {
-                const nextSpeed: StreamSpeed = streamSpeed === 'fast' ? 'normal' : streamSpeed === 'normal' ? 'slow' : streamSpeed === 'slow' ? 'paused' : 'fast';
-                onChangeStreamSpeed(nextSpeed);
-              }}
-              className="text-[#22c55e] font-mono font-bold hover:underline transition-colors cursor-pointer whitespace-nowrap"
-              title="Click to cycle real-time quote sync speed: FAST (15s), LIVE (30s), ECO (60s), PAUSED"
-            >
-              {streamSpeed === 'fast' && 'SYNC (15s)'}
-              {streamSpeed === 'normal' && 'SYNC (30s)'}
-              {streamSpeed === 'slow' && 'ECO (60s)'}
-              {streamSpeed === 'paused' && 'SYNC PAUSED'}
-            </button>
-            <span className="text-[#262c36] hidden sm:inline">|</span>
-            <span className="text-gray-400 hidden sm:inline">LAST SYNC:</span>
-            <span className="text-[#ffb000] font-mono font-medium hidden sm:inline">{lastRefreshTime || 'READY'}</span>
-          </div>
-
-          {/* Timezone switcher */}
-          <div className="flex items-center gap-1 bg-[#0f1216] px-1.5 py-0.5 rounded-[2px] border border-[#262c36] tabular-nums">
-            <Clock className="w-3 h-3 text-[#4ea8de]" />
-            <button 
-              onClick={() => setTimezone('EST')} 
-              className={`px-1 rounded-[2px] text-[10px] cursor-pointer ${timezone === 'EST' ? `${themeColors.accent} font-bold` : 'text-gray-500 hover:text-gray-200'}`}
-            >
-              EST
-            </button>
-            <span className="text-[#262c36]">/</span>
-            <button 
-              onClick={() => setTimezone('GMT')} 
-              className={`px-1 rounded-[2px] text-[10px] cursor-pointer ${timezone === 'GMT' ? `${themeColors.accent} font-bold` : 'text-gray-500 hover:text-gray-200'}`}
-            >
-              GMT
-            </button>
-            <span className="text-[#262c36]">/</span>
-            <button 
-              onClick={() => setTimezone('JST')} 
-              className={`px-1 rounded-[2px] text-[10px] cursor-pointer ${timezone === 'JST' ? `${themeColors.accent} font-bold` : 'text-gray-500 hover:text-gray-200'}`}
-            >
-              JST
-            </button>
-            <span className="text-gray-100 ml-1 font-mono font-bold tracking-wider">{time}</span>
-          </div>
-
-          {/* Theme palette picker */}
-          <div className="hidden lg:flex items-center gap-1 bg-[#0f1216] px-2 py-0.5 rounded-[2px] border border-[#262c36]">
-            <span className="text-[10px] text-gray-500 mr-1 font-semibold">THEME:</span>
-            <button 
-              title="Bloomberg Amber"
-              onClick={() => onThemeChange('amber')} 
-              className={`w-3 h-3 rounded-[2px] bg-[#ff9900] transition-transform cursor-pointer ${themeColor === 'amber' ? 'ring-1 ring-white scale-110' : 'opacity-55 hover:opacity-90'}`} 
-            />
-            <button 
-              title="Matrix Green"
-              onClick={() => onThemeChange('green')} 
-              className={`w-3 h-3 rounded-[2px] bg-[#00c805] transition-transform cursor-pointer ${themeColor === 'green' ? 'ring-1 ring-white scale-110' : 'opacity-55 hover:opacity-90'}`} 
-            />
-            <button 
-              title="Cyan Ice"
-              onClick={() => onThemeChange('cyan')} 
-              className={`w-3 h-3 rounded-[2px] bg-[#38bdf8] transition-transform cursor-pointer ${themeColor === 'cyan' ? 'ring-1 ring-white scale-110' : 'opacity-55 hover:opacity-90'}`} 
-            />
-            <button 
-              title="Monochrome White"
-              onClick={() => onThemeChange('monochrome')} 
-              className={`w-3 h-3 rounded-[2px] bg-white transition-transform cursor-pointer ${themeColor === 'monochrome' ? 'ring-1 ring-white scale-110' : 'opacity-55 hover:opacity-90'}`} 
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Main command bar and navigation */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between px-3 py-1.5 gap-2 bg-[#0f1216]">
-        {/* Terminal command line prompt */}
-        <form onSubmit={handleCommandSubmit} className="flex-1 max-w-xl flex items-center relative">
-          <div className="relative w-full flex items-center">
-            <div className={`absolute left-2.5 font-mono text-[11px] font-bold ${themeColors.accent} flex items-center gap-1`}>
-              <Terminal className="w-3.5 h-3.5" />
-              <span>CMD &gt;</span>
-            </div>
-            <input
-              type="text"
-              aria-label="Terminal command bar"
-              value={commandInput}
-              onChange={(e) => setCommandInput(e.target.value)}
-              placeholder="Enter S&P 500 / NASDAQ / NYSE ticker or command (COST <GO>, ORCL, MAP)..."
-              className="w-full bg-[#000000] border border-[#262c36] focus:border-[#ff9900] rounded-[2px] pl-20 pr-16 py-1 text-xs font-mono text-[#ffb000] placeholder:text-gray-500 outline-none transition-colors"
-            />
-            <button
-              type="submit"
-              className={`absolute right-1 px-2 py-0.5 text-[10px] font-mono font-bold rounded-[2px] ${themeColors.bgAccent} text-black hover:bg-[#ffb000] transition-colors cursor-pointer`}
-            >
-              &lt;GO&gt;
-            </button>
-          </div>
-
-          {commandSuggestions.length > 0 && (
-            <div
-              data-testid="cmd-suggestions"
-              className="absolute left-0 right-0 top-full mt-1 bg-[#0f1216] border border-[#ff9900]/70 rounded-[2px] z-50 divide-y divide-[#262c36] shadow-xl"
-            >
-              {commandSuggestions.map((match) => (
+          {/* Compact pill nav on desktop */}
+          <nav className="hidden xl:flex items-center gap-1 p-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
+            {navItems.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
                 <button
-                  key={match.symbol}
+                  key={item.id}
                   type="button"
-                  onClick={() => {
-                    onQuickSearchStock(match.symbol);
-                    onExecuteCommand(`${match.symbol} <GO>`);
-                    setCommandInput('');
-                  }}
-                  className="w-full px-2.5 py-1.5 text-left hover:bg-[#14181f] flex items-center justify-between gap-2 text-xs cursor-pointer"
+                  onClick={() => onTabChange(item.id)}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs transition-all cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? accentStyles.activeNav
+                      : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
+                  }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono font-bold text-[#ffb000]">{match.symbol}</span>
-                    <span className="text-gray-200 truncate">{match.name}</span>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0 font-mono text-[10px]">
-                    {match.isSp500 && (
-                      <span className="px-1 rounded-[2px] bg-[#ff9900]/15 text-[#ffb000] border border-[#ff9900]/40">
-                        S&amp;P 500
-                      </span>
-                    )}
-                    <span className="px-1 rounded-[2px] bg-[#14181f] text-[#38bdf8] border border-[#262c36]">
-                      {match.exchange}
-                    </span>
-                  </div>
+                  {item.icon}
+                  <span>{item.label}</span>
                 </button>
-              ))}
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Center/Right: Minimalist ⌘K Search Bar + Utilities */}
+        <div className="contents md:flex md:items-center md:gap-2.5 md:flex-1 md:justify-end md:max-w-2xl">
+          <form onSubmit={handleCommandSubmit} className="relative order-3 md:order-none w-full md:w-auto md:flex-1 md:max-w-sm">
+            <div className="relative flex items-center">
+              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 pointer-events-none" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                aria-label="Terminal command bar"
+                value={commandInput}
+                onChange={(e) => setCommandInput(e.target.value)}
+                placeholder="Search ticker or command..."
+                className="w-full h-9 bg-white/[0.04] hover:bg-white/[0.06] focus:bg-[#0d0d10] border border-white/[0.08] focus:border-white/25 rounded-full pl-9 pr-14 text-xs text-white placeholder:text-zinc-500 outline-none transition-all"
+              />
+              {commandInput ? (
+                <button
+                  type="submit"
+                  className="absolute right-1.5 px-2.5 py-1 text-[10px] font-medium rounded-full bg-white text-black hover:bg-zinc-200 transition-colors cursor-pointer"
+                >
+                  Go
+                </button>
+              ) : (
+                <kbd className="hidden sm:inline-flex items-center gap-0.5 absolute right-3 px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.08] text-[10px] font-mono text-zinc-400 pointer-events-none">
+                  ⌘K
+                </kbd>
+              )}
             </div>
-          )}
-        </form>
 
-        {/* Interface Navigation Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 text-xs">
-          <button
-            onClick={() => onTabChange('dashboard')}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'dashboard'
-                ? themeColors.activeTabBg
-                : 'border-[#262c36] bg-[#14181f] text-gray-300 hover:text-white hover:border-gray-500'
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5" />
-            <span>TOP &lt;GO&gt;</span>
-          </button>
+            {commandSuggestions.length > 0 && (
+              <div
+                data-testid="cmd-suggestions"
+                className="absolute left-0 right-0 top-full mt-2 bg-[#0d0d10] border border-white/[0.14] rounded-2xl overflow-hidden z-[60] divide-y divide-white/[0.06] shadow-[0_24px_64px_rgba(0,0,0,0.9)]"
+              >
+                {commandSuggestions.map((match) => (
+                  <button
+                    key={match.symbol}
+                    type="button"
+                    onClick={() => {
+                      onQuickSearchStock(match.symbol);
+                      onExecuteCommand(`${match.symbol} <GO>`);
+                      setCommandInput('');
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-white/[0.06] flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="font-mono font-semibold text-white shrink-0">{match.symbol}</span>
+                      <span className="text-zinc-400 truncate">{match.name}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px]">
+                      {match.isSp500 && (
+                        <span className="hidden sm:inline px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-400/20">
+                          S&amp;P 500
+                        </span>
+                      )}
+                      <span className="px-2 py-0.5 rounded-full bg-white/[0.05] text-zinc-400 border border-white/[0.08]">
+                        {match.exchange}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
 
-          <button
-            onClick={() => onTabChange('map')}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'map'
-                ? themeColors.activeTabBg
-                : 'border-[#262c36] bg-[#14181f] text-gray-300 hover:text-white hover:border-gray-500'
-            }`}
-          >
-            <Globe2 className={`w-3.5 h-3.5 ${activeTab === 'map' ? 'text-black' : 'text-[#38bdf8]'}`} />
-            <span className="font-semibold">WORLD MAP &lt;GO&gt;</span>
-          </button>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
 
+          {/* Refresh pill */}
           <button
-            onClick={() => onTabChange('chart')}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'chart'
-                ? themeColors.activeTabBg
-                : 'border-[#262c36] bg-[#14181f] text-gray-300 hover:text-white hover:border-gray-500'
-            }`}
-          >
-            <TrendingUp className="w-3.5 h-3.5" />
-            <span>STK CHARTS &lt;GO&gt;</span>
-          </button>
-
-          <button
-            onClick={() => onTabChange('sectors')}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'sectors'
-                ? themeColors.activeTabBg
-                : 'border-[#262c36] bg-[#14181f] text-gray-300 hover:text-white hover:border-gray-500'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>SECTORS &lt;GO&gt;</span>
-          </button>
-
-          <button
-            onClick={() => onTabChange('forex')}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'forex'
-                ? themeColors.activeTabBg
-                : 'border-[#262c36] bg-[#14181f] text-gray-300 hover:text-white hover:border-gray-500'
-            }`}
-          >
-            <DollarSign className="w-3.5 h-3.5" />
-            <span>FOREX MATRIX</span>
-          </button>
-
-          {/* Prominent REFRESH <GO> Button */}
-          <button
+            type="button"
             onClick={onRefreshAll}
             disabled={isRefreshing}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] font-mono text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               isRefreshing
-                ? 'bg-[#ff9900]/20 text-[#ffb000] border border-[#ff9900]/60 cursor-wait'
-                : 'bg-[#ff9900] text-black hover:bg-[#ffb000] border border-[#ff9900]'
+                ? 'bg-white/10 text-zinc-300 border border-white/15 cursor-wait'
+                : `${accentStyles.primaryBtn}`
             }`}
-            title="Force Instant Real-Time Refresh across all feeds: Stocks, FX, Live Wire, Charts (Shortcut: F5 or R)"
+            title="Force Instant Real-Time Refresh across all feeds (Shortcut: F5 or R)"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>REFRESH &lt;GO&gt;</span>
+            <span className="hidden sm:inline">Refresh</span>
           </button>
 
           {/* Alert button */}
           <button
+            type="button"
             onClick={onOpenAlertModal}
             aria-label="Market alerts"
-            className="relative flex items-center justify-center p-1.5 rounded-[2px] border border-[#262c36] bg-[#14181f] text-gray-300 hover:text-[#ff9900] hover:border-[#ff9900] transition-colors shrink-0 cursor-pointer ml-0.5"
+            className="relative flex items-center justify-center w-9 h-9 rounded-full border border-white/[0.08] bg-white/[0.04] text-zinc-400 hover:text-white hover:border-white/20 transition-colors shrink-0 cursor-pointer"
             title="Real-time Urgent Alerts"
           >
             <Bell className="w-3.5 h-3.5" />
             {unreadAlertCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-[2px] bg-[#ff3b30] text-[9px] font-mono font-bold text-white flex items-center justify-center tabular-nums">
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-[9px] font-mono font-semibold text-white flex items-center justify-center tabular-nums">
                 {unreadAlertCount}
               </span>
             )}
           </button>
 
-          {/* Audio Chime Toggle */}
+          {/* Audio Toggle */}
           <button
+            type="button"
             onClick={onToggleAudio}
             aria-label="Toggle audio alerts"
-            className={`flex items-center justify-center p-1.5 rounded-[2px] border transition-colors shrink-0 cursor-pointer ${
-              audioEnabled 
-                ? 'border-[#00c805]/60 text-[#22c55e] bg-[#00c805]/10' 
-                : 'border-[#262c36] bg-[#14181f] text-gray-500 hover:text-gray-200'
+            className={`hidden sm:flex items-center justify-center w-9 h-9 rounded-full border transition-colors shrink-0 cursor-pointer ${
+              audioEnabled
+                ? 'border-emerald-400/30 text-emerald-300 bg-emerald-500/10'
+                : 'border-white/[0.08] bg-white/[0.04] text-zinc-500 hover:text-zinc-200 hover:border-white/20'
             }`}
-            title={audioEnabled ? "Terminal audio enabled (Synthesizer chimes)" : "Audio muted"}
+            title={audioEnabled ? 'Audio alerts enabled' : 'Audio muted'}
           >
             {audioEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
           </button>
 
-          {/* Optional Google Sign-In for personalized watchlist */}
+          {/* Optional Auth */}
           {user ? (
             <button
               type="button"
               onClick={() => void logout()}
               aria-label="Sign out"
-              title={`Signed in as ${user.email || 'Trader'} — Click to sign out`}
-              className="flex items-center gap-1 px-2 py-1 rounded-[2px] border border-[#262c36] bg-[#14181f] text-gray-300 hover:text-[#ffb000] hover:border-[#ff9900] text-[10px] font-mono font-semibold shrink-0 cursor-pointer"
+              title={`Signed in as ${user.email || 'User'} — Click to sign out`}
+              className="flex items-center gap-1.5 h-9 px-3 rounded-full border border-white/[0.08] bg-white/[0.04] text-zinc-300 hover:text-white hover:border-white/20 text-xs shrink-0 cursor-pointer transition-colors"
             >
-              <LogOut className="w-3 h-3" />
-              <span className="hidden xl:inline max-w-[90px] truncate">{user.email?.split('@')[0] || 'USER'}</span>
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden 2xl:inline max-w-[90px] truncate">{user.email?.split('@')[0] || 'Account'}</span>
             </button>
           ) : authConfigured ? (
             <button
@@ -489,12 +355,156 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
               onClick={() => void signInWithGoogle()}
               aria-label="Sign in with Google"
               title="Sign in with Google to save watchlist symbols"
-              className="flex items-center gap-1 px-2 py-1 rounded-[2px] border border-[#262c36] bg-[#14181f] text-[#38bdf8] hover:text-[#ffb000] hover:border-[#ff9900] text-[10px] font-mono font-semibold shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 h-9 px-3 rounded-full border border-white/[0.12] bg-white/[0.04] text-zinc-200 hover:text-white hover:bg-white/[0.08] text-xs font-medium shrink-0 cursor-pointer transition-colors"
             >
-              <LogIn className="w-3 h-3" />
-              <span className="hidden xl:inline">SIGN IN</span>
+              <LogIn className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Sign in</span>
             </button>
           ) : null}
+          </div>
+        </div>
+      </div>
+
+      {/* Tablet/Mobile Nav Pills Row (visible below xl) */}
+      <div className="xl:hidden border-t border-white/[0.06] px-4 py-2 flex items-center gap-1.5 overflow-x-auto">
+        {navItems.map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onTabChange(item.id)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                isActive
+                  ? accentStyles.activeNav
+                  : 'text-zinc-400 bg-white/[0.03] border border-white/[0.06] hover:text-white'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Subtle status micro-bar */}
+      <div className="border-t border-white/[0.05] bg-black/50">
+        <div className="max-w-[1680px] mx-auto px-4 lg:px-6 py-1.5 flex items-center justify-between gap-4 text-[11px] text-zinc-500">
+          <div className="flex items-center gap-3 overflow-x-auto whitespace-nowrap">
+            <span
+              data-testid="nyse-market-status"
+              title={`Regular Hours: 9:30 AM – 4:00 PM ET (Mon–Fri). Current NY time: ${liveMarketStatus.etTimeLabel}`}
+              className="flex items-center gap-1.5 font-mono tabular-nums"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  liveMarketStatus.nyse === 'OPEN' ? 'bg-emerald-400' : 'bg-zinc-600'
+                }`}
+              />
+              <span className={liveMarketStatus.nyse === 'OPEN' ? 'text-zinc-200' : 'text-zinc-500'}>
+                NYSE {liveMarketStatus.nyse}
+              </span>
+            </span>
+
+            <span className="text-white/10">·</span>
+
+            <span
+              data-testid="nasdaq-market-status"
+              title={`Regular Hours: 9:30 AM – 4:00 PM ET (Mon–Fri). Current NY time: ${liveMarketStatus.etTimeLabel}`}
+              className="flex items-center gap-1.5 font-mono tabular-nums"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  liveMarketStatus.nasdaq === 'OPEN' ? 'bg-emerald-400' : 'bg-zinc-600'
+                }`}
+              />
+              <span className={liveMarketStatus.nasdaq === 'OPEN' ? 'text-zinc-200' : 'text-zinc-500'}>
+                NASDAQ {liveMarketStatus.nasdaq}
+              </span>
+            </span>
+
+            <span className="text-white/10 hidden sm:inline">·</span>
+            <span className="hidden sm:inline font-mono">TYO CLOSED</span>
+            <span className="text-white/10 hidden sm:inline">·</span>
+            <span className="hidden sm:inline font-mono text-zinc-400">FX 24H</span>
+          </div>
+
+          <div className="flex items-center gap-4 shrink-0">
+            {/* Sync cadence */}
+            <button
+              type="button"
+              onClick={() => {
+                const nextSpeed: StreamSpeed =
+                  streamSpeed === 'fast'
+                    ? 'normal'
+                    : streamSpeed === 'normal'
+                    ? 'slow'
+                    : streamSpeed === 'slow'
+                    ? 'paused'
+                    : 'fast';
+                onChangeStreamSpeed(nextSpeed);
+              }}
+              className="flex items-center gap-1.5 font-mono tabular-nums hover:text-zinc-200 transition-colors cursor-pointer"
+              title="Cycle sync cadence: 15s, 30s, 60s, or paused"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  streamSpeed === 'paused' ? 'bg-amber-400' : 'bg-emerald-400'
+                }`}
+              />
+              <span className="text-zinc-300">
+                {streamSpeed === 'fast' && '15s'}
+                {streamSpeed === 'normal' && '30s'}
+                {streamSpeed === 'slow' && '60s'}
+                {streamSpeed === 'paused' && 'Paused'}
+              </span>
+              {lastRefreshTime && (
+                <span className="hidden md:inline text-zinc-500">· {lastRefreshTime}</span>
+              )}
+            </button>
+
+            {/* Timezone + Clock */}
+            <div className="hidden sm:flex items-center gap-1.5 font-mono tabular-nums">
+              <Clock className="w-3 h-3 text-zinc-500" />
+              {(['EST', 'GMT', 'JST'] as const).map((tz) => (
+                <button
+                  key={tz}
+                  type="button"
+                  onClick={() => setTimezone(tz)}
+                  className={`cursor-pointer transition-colors ${
+                    timezone === tz ? 'text-white font-medium' : 'text-zinc-500 hover:text-zinc-300'
+                  }`}
+                >
+                  {tz}
+                </button>
+              ))}
+              <span className="text-zinc-300 ml-1">{time}</span>
+            </div>
+
+            {/* Subtle accent switcher */}
+            <div className="hidden lg:flex items-center gap-1.5">
+              {(
+                [
+                  { id: 'monochrome', label: 'Obsidian White', color: 'bg-white' },
+                  { id: 'cyan', label: 'Indigo Glow', color: 'bg-indigo-400' },
+                  { id: 'green', label: 'Emerald', color: 'bg-emerald-400' },
+                  { id: 'amber', label: 'Warm Amber', color: 'bg-amber-400' }
+                ] as const
+              ).map((swatch) => (
+                <button
+                  key={swatch.id}
+                  type="button"
+                  title={swatch.label}
+                  onClick={() => onThemeChange(swatch.id)}
+                  className={`w-2 h-2 rounded-full ${swatch.color} transition-all cursor-pointer ${
+                    themeColor === swatch.id
+                      ? 'ring-2 ring-white/40 ring-offset-1 ring-offset-black scale-110'
+                      : 'opacity-40 hover:opacity-80'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </header>

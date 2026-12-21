@@ -4,7 +4,6 @@
  */
 
 import React from 'react';
-import { TrendingUp, TrendingDown, ChevronRight } from 'lucide-react';
 import { StockTicker } from '../data/marketData';
 
 interface TickerRibbonProps {
@@ -21,86 +20,69 @@ export const TickerRibbon: React.FC<TickerRibbonProps> = ({
   flashingSymbols
 }) => {
   return (
-    <div className="bg-[#000000] border-b border-[#262c36] py-1 px-2 overflow-x-auto flex items-center gap-1.5 select-none text-xs scrollbar-thin">
-      <div className="flex items-center gap-1.5 px-2 py-0.5 bg-[#0f1216] rounded-[2px] border border-[#262c36] text-gray-300 shrink-0">
-        <span className="w-1.5 h-1.5 rounded-[1px] bg-[#00c805]" />
-        <span className="text-[10px] font-bold tracking-wider uppercase text-[#ff9900]">
-          MARKET TAPE
-        </span>
-      </div>
+    <div className="bg-black/90 border-b border-white/[0.06] overflow-x-auto select-none">
+      <div className="max-w-[1680px] mx-auto px-4 lg:px-6 h-10 flex items-center divide-x divide-white/[0.06]">
+        <div className="flex items-center gap-2 pr-4 shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
+          <span className="text-[11px] font-medium text-zinc-400 tracking-wide">
+            Markets
+          </span>
+        </div>
 
-      <div className="flex items-center gap-1.5">
-        {stocks.map((stock) => {
-          const hasQuote = Boolean(stock.hasRealQuote && stock.price > 0);
-          const isUp = stock.change >= 0;
-          const flash = flashingSymbols[stock.symbol];
-          const isSelected = selectedSymbol === stock.symbol;
+        <div className="flex items-center divide-x divide-white/[0.05]">
+          {stocks.map((stock) => {
+            const hasQuote = Boolean(stock.hasRealQuote && stock.price > 0);
+            const isUp = stock.change >= 0;
+            const flash = flashingSymbols[stock.symbol];
+            const isSelected = selectedSymbol === stock.symbol;
 
-          let flashClass = '';
-          if (flash === 'up') flashClass = 'flash-up border-[#00c805]';
-          else if (flash === 'down') flashClass = 'flash-down border-[#ff3b30]';
+            let flashClass = '';
+            if (flash === 'up') flashClass = 'flash-up';
+            else if (flash === 'down') flashClass = 'flash-down';
 
-          return (
-            <button
-              key={stock.symbol}
-              onClick={() => onSelectStock(stock.symbol)}
-              className={`flex items-center gap-2 px-2 py-0.5 rounded-[2px] border transition-colors shrink-0 cursor-pointer tabular-nums ${
-                isSelected
-                  ? 'bg-[#14181f] border-[#ff9900] text-white'
-                  : 'bg-[#0f1216] border-[#262c36] hover:border-[#4ea8de] text-gray-200'
-              } ${flashClass}`}
-            >
-              <div className="flex items-center gap-1">
-                <span className="font-bold text-white">{stock.symbol}</span>
-                <span className="text-[10px] text-gray-500 hidden md:inline">{stock.exchange}</span>
-              </div>
-
-              <span className="font-mono font-bold text-gray-100 tabular-nums">
-                {!hasQuote
-                  ? 'N/A'
-                  : stock.exchange === 'CRYPTO' || stock.price > 1000
-                  ? stock.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                  : stock.price.toFixed(2)}
-              </span>
-
-              <div
-                className={`flex items-center font-mono text-[11px] font-semibold tabular-nums ${
-                  !hasQuote ? 'text-gray-500' : isUp ? 'text-[#22c55e]' : 'text-[#ef4444]'
-                }`}
+            return (
+              <button
+                key={stock.symbol}
+                type="button"
+                onClick={() => onSelectStock(stock.symbol)}
+                className={`flex items-center gap-2.5 px-3.5 h-10 transition-colors shrink-0 cursor-pointer tabular-nums ${
+                  isSelected
+                    ? 'bg-white/[0.06] text-white'
+                    : 'hover:bg-white/[0.03] text-zinc-300'
+                } ${flashClass}`}
               >
-                {hasQuote ? (
-                  <>
-                    {isUp ? (
-                      <TrendingUp className="w-3 h-3 mr-0.5 inline" />
-                    ) : (
-                      <TrendingDown className="w-3 h-3 mr-0.5 inline" />
-                    )}
-                    <span>
-                      {isUp ? '+' : ''}
-                      {stock.changePct.toFixed(2)}%
-                    </span>
-                  </>
-                ) : (
-                  <span>N/A</span>
-                )}
-              </div>
+                <span className="font-mono text-[11px] font-semibold text-white">
+                  {stock.symbol}
+                </span>
 
-              {stock.algoSignal && (
+                <span className="font-mono text-[11px] text-zinc-400">
+                  {!hasQuote
+                    ? '—'
+                    : stock.exchange === 'CRYPTO' || stock.price > 1000
+                    ? stock.price.toLocaleString('en-US', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                      })
+                    : stock.price.toFixed(2)}
+                </span>
+
                 <span
-                  className={`text-[9px] px-1 py-0.2 rounded-[1px] font-bold tracking-tight ${
-                    stock.algoSignal.includes('BUY')
-                      ? 'bg-[#00c805]/15 text-[#22c55e] border border-[#00c805]/40'
-                      : stock.algoSignal.includes('SHORT')
-                      ? 'bg-[#ff3b30]/15 text-[#ff3b30] border border-[#ff3b30]/40'
-                      : 'bg-[#14181f] text-gray-300 border border-[#262c36]'
+                  className={`font-mono text-[11px] font-medium ${
+                    !hasQuote
+                      ? 'text-zinc-600'
+                      : isUp
+                      ? 'text-emerald-400'
+                      : 'text-rose-400'
                   }`}
                 >
-                  {stock.algoSignal}
+                  {hasQuote
+                    ? `${isUp ? '+' : ''}${stock.changePct.toFixed(2)}%`
+                    : '—'}
                 </span>
-              )}
-            </button>
-          );
-        })}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
